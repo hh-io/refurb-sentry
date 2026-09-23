@@ -332,26 +332,27 @@ func (f *RuleFile) Replace(i int, r EditableRule) ([]byte, error) {
 // 行尾注释跟回原字段那一行。字段被删掉时,挂在它上面的注释随之删除——那是在解释一个
 // 已经不存在的条件。这样「打开就保存」不会产生任何 diff,只改一个字段也不会冲掉别处的笔记。
 func (f *RuleFile) keepComments(i, start, end int, body []renderedLine) []string {
-	above := map[string][]string{}
-	var pending []string
-	for _, l := range f.lines[start+1 : end+1] {
-		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "#") || t == "" {
-			pending = append(pending, l)
-			continue
+	fieldIndent := indentOf(f.lines[start]) + 2
+	trailing := map[string]string{}
+	// itemComment 是块列表("- CN" 逐行)各取值的行尾注释,按行下标记。
+	itemComment := map[int]string{}
+	blockItems := func(seq *yaml.Node) {
+		if seq.Kind != yaml.SequenceNode || seq.Style&yaml.FlowStyle != 0 {
+			return
 		}
-		if len(pending) > 0 {
-			above[linePath(l, indentOf(f.lines[start])+2)] = pending
-			pending = nil
+		for _, it := range seq.Content {
+			if it.LineComment != "" {
+				itemComment[it.Line-1] = it.LineComment
+			}
 		}
 	}
-	trailing := map[string]string{}
 	item := f.seq.Content[i]
 	for k := 0; k+1 < len(item.Content); k += 2 {
 		key, val := item.Content[k], item.Content[k+1]
 		if c := firstNonEmpty(key.LineComment, val.LineComment); c != "" && val.Kind != yaml.MappingNode {
 			trailing[key.Value] = c
 		}
+		blockItems(val)
 		if key.Value == "dimensions" && val.Kind == yaml.MappingNode {
 			if c := key.LineComment; c != "" {
 				trailing["dimensions"] = c
@@ -360,7 +361,42 @@ func (f *RuleFile) keepComments(i, start, end int, body []renderedLine) []string
 				if c := firstNonEmpty(val.Content[j].LineComment, val.Content[j+1].LineComment); c != "" {
 					trailing["dimensions/"+val.Content[j].Value] = c
 				}
+				blockItems(val.Content[j+1])
 			}
+		}
+	}
+
+	above := map[string][]string{}
+	var pending []string
+	cur := ""
+	for n := start + 1; n <= end; n++ {
+		l := f.lines[n]
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "#") || t == "" {
+			pending = append(pending, l)
+			continue
+		}
+		if t != "-" && !strings.HasPrefix(t, "- ") {
+			cur = linePath(l, fieldIndent)
+			above[cur] = append(above[cur], pending...)
+			pending = nil
+			continue
+		}
+		// 块列表的取值行渲染后并进了字段那一行的 flow 列表,夹在取值之间的整行注释
+		// 与取值的行尾注释都没有原位可回,按原顺序改挂到所属字段的上方,不能丢。
+		ind := fieldIndent
+		if strings.HasPrefix(cur, "dimensions/") {
+			ind += 2
+		}
+		pad := strings.Repeat(" ", ind)
+		for _, c := range pending {
+			if c = strings.TrimSpace(c); c != "" {
+				above[cur] = append(above[cur], pad+c)
+			}
+		}
+		pending = nil
+		if c := itemComment[n]; c != "" {
+			above[cur] = append(above[cur], pad+c)
 		}
 	}
 	var out []string

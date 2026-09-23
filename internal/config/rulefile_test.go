@@ -273,6 +273,40 @@ func TestInnerCommentsFollowTheirField(t *testing.T) {
 	}
 }
 
+// 块列表改写成 flow 列表后,取值之间的注释没有原位可回,但不能丢。
+func TestBlockListCommentsAreKept(t *testing.T) {
+	raw := `rules:
+  - name: a
+    regions:  # 地区
+      - CN  # 大陆
+      # 港版另算
+      - HK
+    dimensions:
+      tsMemorySize:
+        # 只要大内存
+        - 32gb
+        - 64gb  # 顶配
+`
+	f := mustRuleFile(t, raw)
+	out, err := f.Replace(0, f.Entries()[0].Rule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `rules:
+  - name: a
+    # 大陆
+    # 港版另算
+    regions: [CN, HK]  # 地区
+    dimensions:
+      # 只要大内存
+      # 顶配
+      tsMemorySize: [32gb, 64gb]
+`
+	if string(out) != want {
+		t.Fatalf("块列表里的注释应按原顺序挪到字段上方:\n%s", out)
+	}
+}
+
 func TestNormalizeRejectsBadInput(t *testing.T) {
 	for name, r := range map[string]EditableRule{
 		"没有名字":  {Name: "  "},
