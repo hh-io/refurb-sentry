@@ -188,6 +188,14 @@ func applyEnvOverrides(c *Config) error {
 		}
 		c.Notify.DigestThreshold = n
 	}
+	// 控制台的两项放进环境变量,是为了 Docker 部署:口令不必写进配置文件,
+	// 容器里要监听 0.0.0.0 而本机直跑要监听 127.0.0.1,同一份配置两处都能用。
+	if v, ok := os.LookupEnv("REFURB_WEB_LISTEN"); ok {
+		c.Web.Listen = v
+	}
+	if v := os.Getenv("REFURB_WEB_TOKEN"); v != "" {
+		c.Web.Token = v
+	}
 	// 这一项用 LookupEnv 而非 Getenv:日报默认开启,空串是「关闭」这个有意义的取值,
 	// 只有 LookupEnv 能把「显式设成空」与「根本没设」区分开。
 	// 配置文件只读挂载(compose 就是这么挂的)时,这是唯一能关掉它的手段。

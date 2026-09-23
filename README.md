@@ -32,6 +32,7 @@ Single static binary, runs as a lightweight daemon, keeps state in one JSON file
 - [Coverage](#coverage)
 - [Filter Rules](#filter-rules)
 - [History Archive](#history-archive)
+- [Web Console](#web-console)
 - [Delivery Channels](#delivery-channels)
 - [Configuration & Networking](#configuration--networking)
 - [Production Deployment](#production-deployment)
@@ -47,6 +48,7 @@ Single static binary, runs as a lightweight daemon, keeps state in one JSON file
 - ⚡️ **Near Real-time Monitoring**: Tracks 3 distinct event kinds: new listings, price drops, and delistings. Polls every 120s, the floor imposed by the CDN's cache TTL — see [Request Frequency](#request-frequency--cdn-caching).
 - 🎯 **Precise Spec Filtering**: Filter by model, chip (`M2`, `M3`, `M4 Pro`, `M4 Max`, etc.), CPU/GPU core counts, memory, storage capacity, colour, release year, and price range.
 - 🗂️ **History Archive**: Every listing, price change and delisting is appended to a local file by default. Months later, `-history` answers "how many times has this configuration been listed, at what price, and how fast did it sell" — see [History Archive](#history-archive).
+- 🖥️ **Web Console (optional)**: Built into the same binary. Browse price history charts by region and spec, delisted configurations included — see [Web Console](#web-console).
 - 📱 **Multi-channel Delivery**: Built-in Bark support and a generic webhook (ready for Telegram, Discord, Feishu, WeCom, DingTalk, ServerChan, etc.). Automatic digest bundling prevents restock spam.
 - 🌍 **19 Regions Supported**: North America, Europe, East Asia and Oceania — full list under [Coverage](#coverage).
 - 🛡️ **Lightweight & Dependable**: Pure Go static binary, no database — state is one JSON file, and the container image is ~17MB. Features **silent initial baselines**, **fetch failures that never cause delistings**, and **round-wide rollback when delivery fails**.
@@ -54,7 +56,7 @@ Single static binary, runs as a lightweight daemon, keeps state in one JSON file
 ### Out of Scope (Explicit Boundaries)
 
 - **No inventory unit counts**: The official data source only signals presence ("in list = available"); stock quantities do not exist.
-- **No price charts**: The history archive records each sale's listing window and prices for command-line lookup; there are no charts.
+- **No external database or charting service**: The history archive is a local JSONL file; the built-in console draws price charts straight from it.
 - **No anti-bot evasion**: Listing pages are public static assets served via CDN; proxy pools and UA rotation are unnecessary.
 - **No auto-checkout or sniping**: This tool is strictly an alert daemon. Feature requests for automated purchasing will not be accepted.
 
@@ -509,6 +511,43 @@ archive started), `listed`, `price` or `delisted`:
   each store (`Nano-texture`, `Nanotextur`, `nanotextuur`, `nano-texturé`, `nanotexture`,
   `nanotexturizada`, `纳米纹理`, `納米紋理`, `奈米紋理`). The KR store had no nano-texture
   products in stock when measured, so its wording is unverified.
+
+---
+
+## Web Console
+
+The console is built into the same binary and is off by default. When enabled, it lets you browse price history in a browser. Pages and fonts are embedded in the binary; nothing is loaded from the network.
+
+### 1. Enabling
+
+```yaml
+web:
+  listen: 127.0.0.1:8120   # empty disables it (default)
+  token: ""                # required for non-loopback addresses, at least 16 characters
+```
+
+`REFURB_WEB_LISTEN` / `REFURB_WEB_TOKEN` override these, which is the recommended way under Docker.
+Setting `REFURB_WEB_LISTEN=""` explicitly disables it. The console only starts in daemon mode; `-once`, `-list-dims` and `-history` never open a port.
+
+### 2. Access & Security
+
+- **Local only (recommended)**: `listen: 127.0.0.1:8120` with no token. Only requests addressed to `localhost` / `127.0.0.1`
+  are accepted and any other host name is rejected — this blocks DNS rebinding, so a malicious web page cannot use your browser to reach the local port.
+  On a server, use an SSH tunnel: `ssh -L 8120:127.0.0.1:8120 your-server`, then open `http://127.0.0.1:8120` locally.
+- **Remote access**: a non-loopback address (including `0.0.0.0` and `:8120`) **requires** `web.token`, otherwise the process refuses to start.
+  Enter the token once in the browser and stay signed in for 30 days; scripts can send `Authorization: Bearer <token>`.
+  Generate one with `openssl rand -hex 16`. Put HTTPS in front when exposing it through a reverse proxy.
+- Pages ship with a strict CSP that runs no inline script; write requests check their origin and cross-site submissions are rejected.
+
+### 3. Price History
+
+Filter by region and category, then narrow by model, chip, memory and storage (values within one field are OR, fields are AND — same as `-history`).
+Each configuration shows a stepped price line across its sales: shaded bands mark when it was on sale, the dashed line is the all-time low, and hovering reads out the price at any moment.
+Filters live in the address bar, so refreshing or bookmarking returns to the same view.
+
+- Grouping and filtering share code with `-history`, so the web page and the terminal agree.
+- When filtering by memory, sales missing the memory dimension are counted in a notice instead of silently disappearing.
+- On narrow (phone) screens the layout switches to a list page and a detail page.
 
 ---
 

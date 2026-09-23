@@ -109,12 +109,23 @@
 - 配置在 **YAML 节点层**展开环境变量,不是文本替换——否则注释里的 `${VAR}` 会被误当引用。
   且 `enabled: false` 的渠道整棵子树跳过展开:示例配置里禁用的 telegram 渠道
   不该逼用户去设 `TELEGRAM_BOT_TOKEN`。
-- 依赖只有 `gopkg.in/yaml.v3` 和 `golang.org/x/net`(SOCKS5),其余全标准库。
+- 依赖只有 `gopkg.in/yaml.v3` 和 `golang.org/x/net`(SOCKS5),其余全标准库(控制台的 HTTP 服务同样是)。
   加新依赖前先确认标准库真的做不到。
 - **日志走 stderr,控制台通知与 `-list-dims`、`-history` 的输出走 stdout**。三种守护方式都同时收两个流,
   所以搞错不影响功能,只会误导那些自己重定向输出的人——只写 `>log.txt` 会把全部日志漏掉。
 - 日志用自定义的 `consoleHandler` 而非 slog 的 TextHandler。理由、`WithAttrs` 的分组语义
   与引号规则见 `cmd/refurb-sentry/log.go`。
+- **Web 控制台(`internal/web`)没有前端构建链**:原生 ES module + CSS,经 `go:embed` 打进二进制,
+  字体(OFL,许可证随附在 `static/fonts/`)也在里面。不要引入 npm、打包器或任何 CDN 资源——
+  单文件分发与离线可用是部署前提。页面的主要内容是上游商品标题(唯一不受控的文本),
+  前端一律经 `lib.js` 的 `h()` 用 textContent 写入,CSP 禁止内联脚本与内联样式,是第二道闸;
+  样式要动态设置只能走 `el.style`(CSSOM),`setAttribute('style')` 会被 CSP 拦下且不报错。
+- **控制台鉴权两种模式,见 `internal/web/auth.go`**:监听非回环地址必须配 `web.token`(`Validate` 拒绝启动,
+  不是 warning——控制台能改写配置);没配口令时只认 Host 为回环地址的请求,挡 DNS 重绑定。
+  容器里只能监听 0.0.0.0,所以 Docker 部署必配口令,程序分辨不出宿主机只映射到了 127.0.0.1。
+- 控制台与 `-history` 共用 `history.Query` / `history.Select`,不要在 web 包里另写分组或筛选:
+  两处各自演进,同一个查询在网页与终端给出不同的配置数,谁都说不清该信哪个。
+  货币符号同理,前端用接口返回的 `symbol`(来自 `apple.CurrencySymbol`),不在 JS 里再抄一份符号表。
 - `-list-dims` 的规则骨架**默认不打印**,由 `-skeleton` 开启。骨架里也**不许出现
   `min_cpu_cores`、`max_price` 这类没有可枚举取值的字段**:骨架其余每一行都来自当前真实在售的
   商品,凭空塞一个数字等于给出一个假结论(曾实测误导过用户)。这些字段的说明属于 README 的
@@ -160,6 +171,7 @@ go test ./... && go vet ./... && gofmt -l .
 ./refurb-sentry -config configs/config.yaml -list-dims -skeleton    # 另附可粘贴的规则骨架
 ./refurb-sentry -config configs/config.yaml -once -dry-run
 ./refurb-sentry -config configs/config.yaml -history -chip "M5 Pro" -memory 32gb   # 查历史档案
+REFURB_WEB_LISTEN=127.0.0.1:8120 ./refurb-sentry -config configs/config.yaml -dry-run   # 看控制台
 ```
 
 CI(`.github/workflows/ci.yml`)在每次 push / PR 上跑同样的三项检查。

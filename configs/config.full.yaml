@@ -93,6 +93,16 @@ history:
   # 已在上面 categories 里的分类不必重复列出;显示器属于 mac 分类。
   categories: []
 
+# Web 控制台:在浏览器里查看历史价格走势。默认关闭。
+web:
+  # 留空即关闭。只在本机访问就用 127.0.0.1;服务器上可以用 SSH 隧道转到本机再打开。
+  # 未设 token 时只接受以 localhost / 127.0.0.1 访问的请求,挡住 DNS 重绑定。
+  listen: ""
+  # 监听非回环地址(含 0.0.0.0、":8120")时必填,否则拒绝启动;至少 16 个字符,
+  # 可用 openssl rand -hex 16 生成。Docker 里容器只能监听 0.0.0.0,因此必须设口令,
+  # 推荐用环境变量 REFURB_WEB_TOKEN 传入,别写进这个文件。
+  token: ""
+
 channels:
   - type: bark
     name: bark

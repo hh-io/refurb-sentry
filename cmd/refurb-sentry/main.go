@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/hh-io/refurb-sentry/internal/filter"
 	"github.com/hh-io/refurb-sentry/internal/notify"
 	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/refurb-sentry/internal/web"
 )
 
 // version 由构建时通过 -ldflags "-X main.version=..." 注入。
@@ -127,7 +129,34 @@ func run(configPath string, once, dryRun, listDims, skeleton, showHistory bool, 
 	if once {
 		return runner.RunOnce(ctx)
 	}
+	if cfg.Web.Enabled() {
+		if err := startWeb(ctx, cfg, log); err != nil {
+			return err
+		}
+	}
 	return runner.Run(ctx)
+}
+
+// startWeb 同步建好监听再在后台提供服务:端口被占用这类错误应当让进程启动失败,
+// 而不是只在日志里留一行、让人以为控制台开着。
+// 只在常驻模式下启动:-once 跑完就退出,开一个转瞬即逝的端口没有意义。
+func startWeb(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
+	ln, err := net.Listen("tcp", cfg.Web.Listen)
+	if err != nil {
+		return fmt.Errorf("控制台无法监听 %s: %w", cfg.Web.Listen, err)
+	}
+	srv := web.New(web.Options{Config: cfg, Logger: log, Version: version})
+	go func() {
+		if err := srv.Serve(ctx, ln); err != nil {
+			log.Error("控制台异常退出,监控本身不受影响", "err", err)
+		}
+	}()
+	auth := "口令"
+	if cfg.Web.Token == "" {
+		auth = "仅限本机"
+	}
+	log.Info("控制台已启动", "url", "http://"+ln.Addr().String(), "auth", auth)
+	return nil
 }
 
 func buildNotifiers(cfg *config.Config, dryRun bool) ([]notify.Notifier, error) {

@@ -86,19 +86,27 @@ func FormatPrice(cents int64, currency string) string {
 		amount = fmt.Sprintf("%s.%02d", amount, frac)
 	}
 
-	// 符号沿用各地区 Apple 站点自身的展示习惯。
-	sym := map[string]string{
-		"CNY": "RMB ", "USD": "$", "HKD": "HK$", "JPY": "¥",
-		"GBP": "£", "EUR": "€", "SGD": "S$", "CAD": "CA$", "AUD": "A$",
-		"NZD": "NZ$", "TWD": "NT$", "KRW": "₩", "CHF": "CHF ",
-	}[currency]
-	if sym == "" {
-		sym = currency + " "
-	}
+	sym := CurrencySymbol(currency)
 	if neg {
 		return "-" + sym + amount
 	}
 	return sym + amount
+}
+
+// CurrencySymbol 返回价格前缀,沿用各地区 Apple 站点自身的展示习惯。
+// 导出给 Web 控制台:图表坐标轴要在浏览器里格式化,两边各抄一份符号表的话,
+// 新增货币时只改一处,另一处就会静默退化。
+func CurrencySymbol(currency string) string {
+	if sym := currencySymbols[currency]; sym != "" {
+		return sym
+	}
+	return currency + " "
+}
+
+var currencySymbols = map[string]string{
+	"CNY": "RMB ", "USD": "$", "HKD": "HK$", "JPY": "¥",
+	"GBP": "£", "EUR": "€", "SGD": "S$", "CAD": "CA$", "AUD": "A$",
+	"NZD": "NZ$", "TWD": "NT$", "KRW": "₩", "CHF": "CHF ",
 }
 
 // parsePriceCents 把 "4699.00" 解析为分。用整数避免浮点比较在降价判定上出现假阳性。

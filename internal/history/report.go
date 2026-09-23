@@ -57,12 +57,17 @@ func (f Filter) unknownMemory(s Sale, spec filter.Spec) bool {
 	return usesMemory
 }
 
-// group 是同一配置的全部售卖。
-type group struct {
-	label string
-	specs string
-	sales []Sale
+// Group 是同一配置的全部售卖,按上架时间正序。
+type Group struct {
+	Key   string
+	Sales []Sale
 }
+
+// Latest 返回最近一次售卖。上游偶尔改文案,展示标题与链接都以它为准。
+func (g Group) Latest() Sale { return g.Sales[len(g.Sales)-1] }
+
+// PriceRange 返回这个配置历次售卖出现过的最低价与最高价。
+func (g Group) PriceRange() (lo, hi int64) { return priceRange(g.Sales) }
 
 // groupKey 用规格而不是货号分组:同一配置再次上架是否沿用同一个货号没有实测过,
 // 按规格分组在两种情况下都成立。标题里已含颜色、芯片与核心数,再补上
@@ -81,11 +86,14 @@ func groupKey(s Sale, spec filter.Spec) string {
 	return b.String()
 }
 
-// Report 按配置分组打印匹配的售卖记录。now 用于计算仍在架商品的在架时长。
-func Report(sales []Sale, f Filter, now time.Time, out func(string)) {
-	groups := map[string]*group{}
-	var order []*group
-	matched, unknown := 0, 0
+// Select 筛出匹配的售卖并按配置分组,最近有动静的配置排在前面。
+// unknown 是只因缺内存维度而无法判断的售卖数,调用方应当如实告诉用户,
+// 否则「查不到」与「查不了」看起来一模一样。
+//
+// -history 与 Web 控制台共用这一个入口:两处各自分组的话,
+// 同一个查询在终端与网页上给出不同的配置数,谁都说不清该信哪个。
+func Select(sales []Sale, f Filter) (groups []Group, unknown int) {
+	index := map[string]int{}
 	for _, s := range sales {
 		spec := filter.ParseSpec(s.Title)
 		if !f.match(s, spec) {
@@ -94,45 +102,54 @@ func Report(sales []Sale, f Filter, now time.Time, out func(string)) {
 			}
 			continue
 		}
-		matched++
 		k := groupKey(s, spec)
-		g := groups[k]
-		if g == nil {
-			g = &group{specs: specLine(s, spec)}
-			groups[k] = g
-			order = append(order, g)
+		i, ok := index[k]
+		if !ok {
+			i = len(groups)
+			index[k] = i
+			groups = append(groups, Group{Key: k})
 		}
-		g.sales = append(g.sales, s)
-		// 标题取最近一次的:上游偶尔改文案,旧标题没有参考价值。
-		g.label = s.Region + " · " + s.Title
+		groups[i].Sales = append(groups[i].Sales, s)
+	}
+	// 组内按时间正序,读起来是一条时间线;组间按最近一次上架倒序。
+	sort.SliceStable(groups, func(i, j int) bool {
+		return groups[i].Latest().ListedAt.After(groups[j].Latest().ListedAt)
+	})
+	return groups, unknown
+}
+
+// Report 按配置分组打印匹配的售卖记录。now 用于计算仍在架商品的在架时长。
+func Report(sales []Sale, f Filter, now time.Time, out func(string)) {
+	groups, unknown := Select(sales, f)
+	matched := 0
+	for _, g := range groups {
+		matched += len(g.Sales)
 	}
 
 	if matched == 0 {
 		out(fmt.Sprintf("没有匹配的历史记录(档案共 %d 次售卖)", len(sales)))
 	}
 
-	// 最近有动静的配置排在前面;组内按时间正序,读起来是一条时间线。
-	sort.SliceStable(order, func(i, j int) bool {
-		return lastListed(order[i]).After(lastListed(order[j]))
-	})
-	for _, g := range order {
+	for _, g := range groups {
+		latest := g.Latest()
 		out("")
-		out(g.label)
-		lo, hi := priceRange(g.sales)
-		cur := g.sales[0].Currency
+		out(latest.Region + " · " + latest.Title)
+		lo, hi := g.PriceRange()
+		cur := g.Sales[0].Currency
 		rng := apple.FormatPrice(lo, cur)
 		if hi != lo {
 			rng += " ~ " + apple.FormatPrice(hi, cur)
 		}
-		out(fmt.Sprintf("  %s共 %d 次 · %s", g.specs, len(g.sales), rng))
-		for _, s := range g.sales {
+		first := g.Sales[0]
+		out(fmt.Sprintf("  %s共 %d 次 · %s", specLine(first, filter.ParseSpec(first.Title)), len(g.Sales), rng))
+		for _, s := range g.Sales {
 			out("    " + saleLine(s, now))
 		}
 	}
 
 	if matched > 0 {
 		out("")
-		out(fmt.Sprintf("共 %d 个配置、%d 次售卖(档案共 %d 次售卖)", len(order), matched, len(sales)))
+		out(fmt.Sprintf("共 %d 个配置、%d 次售卖(档案共 %d 次售卖)", len(groups), matched, len(sales)))
 	}
 	if unknown > 0 {
 		out(fmt.Sprintf("另有 %d 次售卖缺少内存维度,无法判断是否匹配(开启 http.fill_missing_memory 可为之后的记录补齐)", unknown))
@@ -216,8 +233,4 @@ func priceRange(sales []Sale) (lo, hi int64) {
 		}
 	}
 	return lo, hi
-}
-
-func lastListed(g *group) time.Time {
-	return g.sales[len(g.sales)-1].ListedAt
 }

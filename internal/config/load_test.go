@@ -530,3 +530,62 @@ func TestDailySummaryEveryDisablingForm(t *testing.T) {
 		})
 	}
 }
+
+// 控制台能改写配置文件:监听非回环地址却没有口令,等于把规则交给同网段的任何人。
+func TestWebListenRules(t *testing.T) {
+	const token = "0123456789abcdef0123"
+	cases := []struct {
+		name, web string
+		wantErr   string
+	}{
+		{"默认关闭", ``, ""},
+		{"回环地址不需要口令", "web:\n  listen: 127.0.0.1:8120\n", ""},
+		{"localhost 同样算回环", "web:\n  listen: localhost:8120\n", ""},
+		{"IPv6 回环", "web:\n  listen: \"[::1]:8120\"\n", ""},
+		{"全部网卡必须有口令", "web:\n  listen: 0.0.0.0:8120\n", "必须同时设置 web.token"},
+		{"只写端口等于全部网卡", "web:\n  listen: \":8120\"\n", "必须同时设置 web.token"},
+		{"有口令即可对外", "web:\n  listen: 0.0.0.0:8120\n  token: " + token + "\n", ""},
+		{"口令太短", "web:\n  listen: 0.0.0.0:8120\n  token: short\n", "太短"},
+		{"缺端口", "web:\n  listen: 127.0.0.1\n", "不是合法的 host:port"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\n"+c.web))
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatalf("不该报错: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("想要包含 %q 的错误,得到 %v", c.wantErr, err)
+			}
+		})
+	}
+}
+
+// Docker 部署靠环境变量开控制台:容器里要监听 0.0.0.0,口令也不该写进配置文件。
+func TestWebEnvOverrides(t *testing.T) {
+	t.Setenv("REFURB_WEB_LISTEN", "0.0.0.0:8120")
+	p := writeConfig(t, "regions: [CN]\ncategories: [mac]\n")
+	if _, _, err := Load(p); err == nil || !strings.Contains(err.Error(), "web.token") {
+		t.Fatalf("环境变量开到 0.0.0.0 却没口令,应当拒绝启动,得到 %v", err)
+	}
+	t.Setenv("REFURB_WEB_TOKEN", "0123456789abcdef0123")
+	cfg, _, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Web.Listen != "0.0.0.0:8120" || cfg.Web.Token == "" {
+		t.Fatalf("环境变量未生效: %+v", cfg.Web)
+	}
+	// 显式设成空串是关闭控制台的手段,配置文件只读挂载时只能靠它。
+	t.Setenv("REFURB_WEB_LISTEN", "")
+	cfg, _, err = Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\nweb:\n  listen: 127.0.0.1:8120\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Web.Enabled() {
+		t.Fatalf("REFURB_WEB_LISTEN=\"\" 应当关闭控制台")
+	}
+}

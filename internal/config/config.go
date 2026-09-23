@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"path/filepath"
 	"strings"
 	"time"
@@ -41,6 +42,7 @@ type Config struct {
 	HTTP     HTTPConfig      `yaml:"http"`
 	Notify   NotifyConfig    `yaml:"notify"`
 	History  HistoryConfig   `yaml:"history"`
+	Web      WebConfig       `yaml:"web"`
 	Channels []ChannelConfig `yaml:"channels"`
 	Rules    []filter.Rule   `yaml:"rules"`
 }
@@ -60,6 +62,21 @@ type HistoryConfig struct {
 }
 
 func (h HistoryConfig) IsEnabled() bool { return h.Enabled == nil || *h.Enabled }
+
+// WebConfig 控制内置的 Web 控制台:查看运行状态、历史价格、日志,以及编辑规则。
+type WebConfig struct {
+	// Listen 是监听地址,如 "127.0.0.1:8120"。留空即关闭,这是默认值:
+	// 控制台能改写配置文件,不该在用户不知情时开出一个端口。
+	Listen string `yaml:"listen"`
+	// Token 是访问口令。监听非回环地址时必填,见 Validate。
+	Token string `yaml:"token"`
+}
+
+// Enabled 报告是否开启了控制台。
+func (w WebConfig) Enabled() bool { return w.Listen != "" }
+
+// minWebToken 是口令的最短长度。控制台能改写配置,短口令可以被在线枚举出来。
+const minWebToken = 16
 
 type HTTPConfig struct {
 	// Proxy 支持 http/https/socks5,用途是修正出口地区而非隐藏身份。
@@ -267,6 +284,10 @@ func (c *Config) Validate() (warnings []string, err error) {
 		}
 	}
 
+	if err := c.Web.validate(); err != nil {
+		return nil, err
+	}
+
 	if len(c.Rules) == 0 {
 		warnings = append(warnings, "未配置任何过滤规则,将监控所选地区/分类下的全部商品")
 	}
@@ -302,4 +323,44 @@ func (c *Config) archiveOnlyCategories() ([]string, error) {
 		out = append(out, cat)
 	}
 	return out, nil
+}
+
+// validate 校验控制台的监听地址与口令。
+//
+// 监听非回环地址时强制要求口令,而不是只给 warning:控制台能改写配置文件,
+// 开在 0.0.0.0 上又没有口令,等于把规则交给同一网络里的任何人。
+// 容器里只能监听 0.0.0.0(端口映射从容器网卡进来),所以 Docker 部署也必须配口令——
+// 即使宿主机只映射到 127.0.0.1,程序在容器里也分辨不出来,只能按最坏情况处理。
+func (w *WebConfig) validate() error {
+	w.Listen = strings.TrimSpace(w.Listen)
+	w.Token = strings.TrimSpace(w.Token)
+	if w.Listen == "" {
+		return nil
+	}
+	host, port, err := net.SplitHostPort(w.Listen)
+	if err != nil {
+		return fmt.Errorf("web.listen=%q 不是合法的 host:port 地址: %w", w.Listen, err)
+	}
+	if port == "" {
+		return fmt.Errorf("web.listen=%q 缺少端口", w.Listen)
+	}
+	if w.Token != "" && len(w.Token) < minWebToken {
+		return fmt.Errorf("web.token 太短(%d 字符),至少 %d 个字符;可用 openssl rand -hex 16 生成",
+			len(w.Token), minWebToken)
+	}
+	if !IsLoopbackHost(host) && w.Token == "" {
+		return fmt.Errorf("web.listen=%q 不是回环地址,必须同时设置 web.token"+
+			"(可用 openssl rand -hex 16 生成);只在本机访问就改成 127.0.0.1:%s",
+			w.Listen, port)
+	}
+	return nil
+}
+
+// IsLoopbackHost 报告 host 是否只能从本机访问。空串(":8120")监听的是全部网卡,不算。
+func IsLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
 	"github.com/hh-io/refurb-sentry/internal/config"
 	"github.com/hh-io/refurb-sentry/internal/filter"
 	"github.com/hh-io/refurb-sentry/internal/history"
@@ -58,30 +57,27 @@ func (h historyFlags) used() bool {
 }
 
 func (h historyFlags) buildFilter(cfg *config.Config) (history.Filter, error) {
-	adhoc := filter.Rule{
-		Name:       "-history",
+	q := history.Query{
 		Regions:    splitFlag(*h.region),
 		Categories: splitFlag(*h.category),
+		Models:     splitFlag(*h.model),
 		Chips:      splitFlag(*h.chip),
-		TitleMatch: *h.title,
-		Dimensions: map[string][]string{},
+		Memory:     splitFlag(*h.memory),
+		Storage:    splitFlag(*h.storage),
+		Colors:     splitFlag(*h.color),
+		Title:      *h.title,
 	}
-	// 维度键名是上游页面的原样拼写,见 -list-dims 的输出。
-	for key, v := range map[string]string{
-		"refurbClearModel":      *h.model,
-		apple.MemoryDimension:   *h.memory,
-		apple.CapacityDimension: *h.storage,
-		"dimensionColor":        *h.color,
-	} {
-		if vs := splitFlag(v); len(vs) > 0 {
-			adhoc.Dimensions[key] = vs
+	if *h.nano != "" {
+		v, err := strconv.ParseBool(*h.nano)
+		if err != nil {
+			return history.Filter{}, fmt.Errorf("-nano=%q 只能是 true 或 false", *h.nano)
 		}
+		q.NanoTexture = &v
 	}
-	set, err := filter.New([]filter.Rule{adhoc})
+	f, err := q.Filter()
 	if err != nil {
 		return history.Filter{}, err
 	}
-	f := history.Filter{Sets: []*filter.Set{set}}
 
 	if *h.rule != "" {
 		var found []filter.Rule
@@ -102,14 +98,6 @@ func (h historyFlags) buildFilter(cfg *config.Config) (history.Filter, error) {
 			return history.Filter{}, err
 		}
 		f.Sets = append(f.Sets, named)
-	}
-
-	if *h.nano != "" {
-		v, err := strconv.ParseBool(*h.nano)
-		if err != nil {
-			return history.Filter{}, fmt.Errorf("-nano=%q 只能是 true 或 false", *h.nano)
-		}
-		f.NanoTexture = &v
 	}
 	return f, nil
 }
