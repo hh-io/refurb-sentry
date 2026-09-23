@@ -148,6 +148,7 @@
 |---|---|
 | 日志行格式 | `internal/web/logbuf.go` 按固定列宽从行首切出时间与级别(改了列宽,控制台日志页的级别筛选会静默失效,`TestLogBufferParsesConsoleLines` 会红);稳态体积估算(**每行约 40 字节、一年约 10MB**)出现在两版 README、`deploy/docker-compose.yml` 与 `deploy/com.refurb-sentry.plist` 的注释里——这四处的读者都要就地看到这个数。曾经 README 写 25MB 而 compose 写 50MB,谁都不知道该信哪个 |
 | 参数、规则字段、地区/分类、行为约束 | `README.md`(英)与 `README.zh-CN.md`(中)内容对等、顶部互链。只改一版会留下一份静默过期的文档 |
+| 空结果阈值 `emptyStreakThreshold`(`internal/state/state.go`) | 控制台 `internal/web/status.go` 的「空结果 N/3」与 `static/js/overview.js` 抓取范围卡片底部的说明都写死了 3,两版 README 的概览说明也写着 n/3。改了阈值不会报错,只会让控制台显示错的分母 |
 | 新增地区 | `internal/apple/regions.go` 加一行(启动校验会验证可用性);`.github/ISSUE_TEMPLATE/spec_parse.yml` 的地区下拉是**手抄清单**,漏了不报错,只会让新地区的用户提不了规格解析 issue;新语种要抓真实标题补进 `TestParseSpecNanoTexture`,纳米纹理的写法认不出来同样不报错;新货币还要补 `internal/apple/model.go` 的符号表,否则展示退化成 "XXX 999" |
 
 配置示例分两份:`configs/config.example.yaml` 是十来行的**最小配置**(README 快速开始、

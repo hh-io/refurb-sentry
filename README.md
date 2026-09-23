@@ -562,7 +562,8 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
   and are still kept in the rule — normal before a new model ships, but also exactly what a misspelled key or value looks like.
 - A live panel shows how many items remain as each condition is added. The step that drops to 0 is the condition that is wrong or currently out of stock; items missed only because they lack a dimension are reported separately.
 - You review a diff before saving. **Only the lines of that one rule are rewritten**; comments, blank lines and `${VAR}` references elsewhere stay as they are.
-  Comments inside a rule follow their field and are only removed together with that field. Deleting a rule keeps the notes written above it.
+  Comments inside a rule follow their field and are only removed together with that field; a list written one item per line (`- CN`) is rewritten as a single-line `[CN, HK]`,
+  with comments on its items moved, in order, above that field. Deleting a rule keeps the notes written above it.
 - The whole config is validated with the same checks as at startup before anything is written; if the file was changed elsewhere after you opened the page, saving is refused so neither edit overwrites the other.
 - **Changes take effect from the next round, no restart needed.** This cannot cause false alerts: rules are applied after diffing, so loosening a rule never re-announces items already on sale.
 - The page warns when the config file was edited by hand after startup and no longer matches the running rules.
@@ -697,7 +698,7 @@ An unrecognised `lang` is a fatal startup error, not a silent fallback to the de
 - Supports `${VAR}` and `${VAR:-default}` syntax. **Unset variables without defaults cause immediate startup failure**, avoiding silent errors.
 - Channels configured with `enabled: false` skip variable expansion entirely.
 - Store credentials in `.env` or system environment variables (`.env`, `configs/config.yaml`, and `data/` are gitignored).
-- Overridable via environment variables: `REFURB_INTERVAL`, `REFURB_REGIONS`, `REFURB_CATEGORIES`, `REFURB_PROXY`, `REFURB_STATE_PATH`, `REFURB_LOG_LEVEL`, `REFURB_DIGEST_THRESHOLD`, `REFURB_DAILY_SUMMARY`.
+- Overridable via environment variables: `REFURB_INTERVAL`, `REFURB_REGIONS`, `REFURB_CATEGORIES`, `REFURB_PROXY`, `REFURB_STATE_PATH`, `REFURB_LOG_LEVEL`, `REFURB_DIGEST_THRESHOLD`, `REFURB_DAILY_SUMMARY`, plus the console's `REFURB_WEB_LISTEN` and `REFURB_WEB_TOKEN` (see [Web Console](#web-console)).
 
 ### Request Frequency & CDN Caching
 

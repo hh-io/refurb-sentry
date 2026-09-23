@@ -507,7 +507,8 @@ web:
   仍然会保留在规则里——新品还没上架时这很正常，但键名或取值写错的表现也是这样。
 - 右侧实时显示「逐条加上条件后还剩几件」。哪一步掉到 0，就是哪个条件写错了或暂时没货；只因缺少某个维度而漏掉的商品会单独提示。
 - 保存前先看改动的 diff。**只改写这一条规则所在的几行**，文件里的注释、空行与 `${VAR}` 引用原样保留；
-  规则内部的注释跟着它所在的字段走，只有删掉那个字段时才会一起删掉。删除规则时，它上方的说明注释保留在文件里。
+  规则内部的注释跟着它所在的字段走，只有删掉那个字段时才会一起删掉；逐行写的列表（`- CN` 分行）会改写成单行的 `[CN, HK]`，
+  取值上的注释按原顺序挪到该字段上方。删除规则时，它上方的说明注释保留在文件里。
 - 写盘前按启动时同样的标准校验整份配置，校验不通过就不写；打开页面之后文件被别处改过时拒绝保存，免得互相覆盖。
 - **保存后从下一轮起生效，不用重启**。这不会误报：规则过滤发生在比对之后，已在架的商品不会因为规则放宽而被当成新上架推送。
 - 配置文件在启动之后被手工改过、与运行中的规则不一致时，页面会提示。
@@ -637,7 +638,7 @@ notify:
 - 配置文件中支持 `${VAR}` 与 `${VAR:-默认值}` 语法。**引用了未设置且无默认值的变量会立即报错退出**，杜绝静默失败。
 - `enabled: false` 的渠道会整棵跳过变量展开，未启用的渠道无需配置多余环境变量。
 - 密钥推荐存放在 `.env` 文件或系统环境变量中（`.env`、`configs/config.yaml` 均已被 Git 忽略）。
-- 常用项可直接通过环境变量覆盖：`REFURB_INTERVAL`、`REFURB_REGIONS`、`REFURB_CATEGORIES`、`REFURB_PROXY`、`REFURB_STATE_PATH`、`REFURB_LOG_LEVEL`、`REFURB_DIGEST_THRESHOLD`、`REFURB_DAILY_SUMMARY`。
+- 常用项可直接通过环境变量覆盖：`REFURB_INTERVAL`、`REFURB_REGIONS`、`REFURB_CATEGORIES`、`REFURB_PROXY`、`REFURB_STATE_PATH`、`REFURB_LOG_LEVEL`、`REFURB_DIGEST_THRESHOLD`、`REFURB_DAILY_SUMMARY`，以及控制台的 `REFURB_WEB_LISTEN`、`REFURB_WEB_TOKEN`（见[Web 控制台](#web-控制台)）。
 
 ### 请求频率与 CDN 缓存原理
 
