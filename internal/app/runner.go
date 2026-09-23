@@ -212,9 +212,11 @@ func (r *Runner) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			r.log.Info("收到退出信号,保存状态后退出")
 			return r.save()
-		case <-ticker.C:
+		case tick := <-ticker.C:
 			err := r.RunOnce(ctx)
-			r.setNextRound(time.Now().Add(r.cfg.Interval.Std()))
+			// ticker 按固定节拍触发,下一轮从这一拍起算,而不是从本轮结束起算:
+			// 本轮在地区之间的随机间隔可能累计几十秒,从结束起算会让控制台的倒计时整体偏晚。
+			r.setNextRound(tick.Add(r.cfg.Interval.Std()))
 			if err != nil {
 				if ctx.Err() != nil {
 					return r.save()
