@@ -26,6 +26,11 @@ ExecStart=/opt/refurb-sentry/refurb-sentry -config /etc/refurb-sentry/config.yam
 # ProtectSystem=strict 下那种写法会在挂载命名空间阶段直接让单元起不来。
 StateDirectory=refurb-sentry
 
+# 想在 Web 控制台里改规则,就放开配置文件的写权限(ProtectSystem=strict 下 /etc 只读),
+# 并让 refurb 用户能写它:sudo chown refurb /etc/refurb-sentry/config.yaml
+# 控制台本身由配置里的 web.listen 开启,口令写进上面的 EnvironmentFile(REFURB_WEB_TOKEN=...)。
+# ReadWritePaths=/etc/refurb-sentry/config.yaml
+
 # 进程退出后自动拉起;30 秒间隔避免配置写错时疯狂重启刷日志。
 Restart=always
 RestartSec=30

@@ -136,7 +136,7 @@ func run(configPath string, once, dryRun, listDims, skeleton, showHistory bool, 
 		return runner.RunOnce(ctx)
 	}
 	if cfg.Web.Enabled() {
-		if err := startWeb(ctx, cfg, log, runner, logBuf); err != nil {
+		if err := startWeb(ctx, cfg, log, runner, logBuf, configPath, dryRun); err != nil {
 			return err
 		}
 	}
@@ -146,12 +146,16 @@ func run(configPath string, once, dryRun, listDims, skeleton, showHistory bool, 
 // startWeb 同步建好监听再在后台提供服务:端口被占用这类错误应当让进程启动失败,
 // 而不是只在日志里留一行、让人以为控制台开着。
 // 只在常驻模式下启动:-once 跑完就退出,开一个转瞬即逝的端口没有意义。
-func startWeb(ctx context.Context, cfg *config.Config, log *slog.Logger, src web.Source, logs *web.LogBuffer) error {
+func startWeb(ctx context.Context, cfg *config.Config, log *slog.Logger, src web.Source, logs *web.LogBuffer,
+	configPath string, dryRun bool) error {
 	ln, err := net.Listen("tcp", cfg.Web.Listen)
 	if err != nil {
 		return fmt.Errorf("控制台无法监听 %s: %w", cfg.Web.Listen, err)
 	}
-	srv := web.New(web.Options{Config: cfg, Logger: log, Version: version, Source: src, Logs: logs})
+	srv := web.New(web.Options{
+		Config: cfg, Logger: log, Version: version, Source: src, Logs: logs,
+		ConfigPath: configPath, DryRun: dryRun,
+	})
 	go func() {
 		if err := srv.Serve(ctx, ln); err != nil {
 			log.Error("控制台异常退出,监控本身不受影响", "err", err)

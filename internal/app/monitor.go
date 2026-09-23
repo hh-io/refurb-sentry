@@ -74,6 +74,8 @@ type Snapshot struct {
 	Scopes []ScopeInfo
 	State  *state.State
 	Rules  *filter.Set
+	// RuleList 是生效中的规则在编译前的样子。
+	RuleList []filter.Rule
 }
 
 // maxRounds 是控制台保留的轮数。默认 2 分钟一轮,72 轮约两个半小时,
@@ -185,8 +187,10 @@ func (r *Runner) Snapshot() Snapshot {
 		Channels:     r.notif.Names(),
 		Rounds:       append([]Round(nil), r.mon.rounds...),
 		State:        r.mon.state,
-		Rules:        r.ruleSet(),
 	}
+	r.rulesMu.RLock()
+	snap.Rules, snap.RuleList = r.rules, r.ruleList
+	r.rulesMu.RUnlock()
 	for _, sc := range r.scopes {
 		info := ScopeInfo{Region: sc.region.Code, Category: sc.category, ArchiveOnly: sc.archiveOnly}
 		if h := r.mon.health[sc.String()]; h != nil {

@@ -65,8 +65,10 @@ type Runner struct {
 	mon   monitor
 	tally roundTally
 
-	// rulesMu 保护 rules:控制台改规则时从另一个 goroutine 替换它,见 SetRules。
+	// rulesMu 保护 rules 与 ruleList:控制台改规则时从另一个 goroutine 替换它们,见 SetRules。
 	rulesMu sync.RWMutex
+	// ruleList 是编译前的规则,控制台拿它与配置文件比对,看文件是否在启动后被手工改过。
+	ruleList []filter.Rule
 
 	// version 打在启动那一行。升级完最先要确认的就是「现在跑的是哪个版本」,
 	// 而容器里只能靠 exec 进去执行 -version 才问得出来。
@@ -143,6 +145,7 @@ func NewRunner(opt Options) (*Runner, error) {
 		st:     opt.State, scopes: scopes, log: opt.Logger, dryRun: opt.DryRun,
 		memCache: apple.NewMemoryCache(),
 		version:  opt.Version,
+		ruleList: cfg.Rules,
 	}
 	if r.version == "" {
 		r.version = "dev"
@@ -373,6 +376,23 @@ func (r *Runner) ruleSet() *filter.Set {
 	r.rulesMu.RLock()
 	defer r.rulesMu.RUnlock()
 	return r.rules
+}
+
+// SetRules 替换生效中的规则,从下一次匹配起生效。
+//
+// 热替换是安全的,不会误报:规则过滤发生在 diff 之后,状态库始终记录全部商品,
+// 放宽规则时早已在架的商品不会被当成新上架推出来。它也不影响抓取、基线与历史档案。
+// 唯一例外是 fill_missing_memory 在不开档案时按规则决定补不补内存:新规则开始用内存过滤时,
+// 缺内存的商品要等下一轮抓取时才会补上,这一轮之内的判断以补齐前的数据为准。
+func (r *Runner) SetRules(rules []filter.Rule) error {
+	set, err := filter.New(rules)
+	if err != nil {
+		return err
+	}
+	r.rulesMu.Lock()
+	r.rules, r.ruleList = set, rules
+	r.rulesMu.Unlock()
+	return nil
 }
 
 // unavailableScopeError 说明首轮遇到的不可用范围该去配置的哪里改。

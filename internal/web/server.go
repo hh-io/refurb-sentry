@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/hh-io/refurb-sentry/internal/config"
@@ -29,6 +30,9 @@ type Options struct {
 	// Source 提供运行时快照;Logs 是日志缓冲。二者为 nil 时对应接口返回 503。
 	Source Source
 	Logs   *LogBuffer
+	// ConfigPath 是规则页读写的配置文件。DryRun 时规则只读:试运行不写任何文件。
+	ConfigPath string
+	DryRun     bool
 }
 
 // Server 是控制台的 HTTP 服务。
@@ -41,6 +45,10 @@ type Server struct {
 	static  http.Handler
 	src     Source
 	logs    *LogBuffer
+
+	configPath string
+	dryRun     bool
+	saveMu     sync.Mutex
 }
 
 func New(opt Options) *Server {
@@ -56,6 +64,9 @@ func New(opt Options) *Server {
 		static:  http.FileServerFS(sub),
 		src:     opt.Source,
 		logs:    opt.Logs,
+
+		configPath: opt.ConfigPath,
+		dryRun:     opt.DryRun,
 	}
 }
 
@@ -66,6 +77,10 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/history", s.handleHistory)
 	api.HandleFunc("GET /api/status", s.handleStatus)
 	api.HandleFunc("GET /api/logs", s.handleLogs)
+	api.HandleFunc("GET /api/rules", s.handleRules)
+	api.HandleFunc("POST /api/rules/preview", s.handleRulePreview)
+	api.HandleFunc("POST /api/rules/diff", s.handleRuleDiff)
+	api.HandleFunc("POST /api/rules/save", s.handleRuleSave)
 	api.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "没有这个接口")
 	})

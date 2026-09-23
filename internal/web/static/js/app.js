@@ -3,11 +3,13 @@
 import { api, h, emptyState } from './lib.js';
 import * as overviewPage from './overview.js';
 import * as historyPage from './history.js';
+import * as rulesPage from './rules.js';
 import * as logsPage from './logs.js';
 
 const pages = {
   overview: overviewPage,
   history: historyPage,
+  rules: rulesPage,
   logs: logsPage,
 };
 const defaultRoute = 'overview';

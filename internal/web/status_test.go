@@ -56,7 +56,8 @@ func TestLogBufferReportsDroppedLines(t *testing.T) {
 
 type fakeSource struct{ snap app.Snapshot }
 
-func (f fakeSource) Snapshot() app.Snapshot { return f.snap }
+func (f fakeSource) Snapshot() app.Snapshot       { return f.snap }
+func (f fakeSource) SetRules([]filter.Rule) error { return nil }
 
 func mustRules(t *testing.T, rules ...filter.Rule) *filter.Set {
 	t.Helper()

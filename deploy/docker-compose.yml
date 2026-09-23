@@ -25,6 +25,15 @@ services:
       # 注意只有这里列出的变量才会进容器:.env 只用于本文件里的 ${VAR} 插值,
       # 光在 .env 里写 REFURB_DAILY_SUMMARY= 是不会生效的。
       # REFURB_DAILY_SUMMARY: ""
+      # Web 控制台:先在 deploy/.env 里写 REFURB_WEB_TOKEN=(用 openssl rand -hex 16 生成),
+      # 再取消下面两行和 ports 段的注释。容器里只能监听 0.0.0.0,程序因此强制要求口令。
+      # REFURB_WEB_LISTEN: 0.0.0.0:8120
+      # REFURB_WEB_TOKEN: ${REFURB_WEB_TOKEN:?开启控制台需要在 deploy/.env 中设置 REFURB_WEB_TOKEN}
+
+    # 只映射到宿主机的回环地址:服务器上用 ssh -L 8120:127.0.0.1:8120 转到本机再打开,
+    # 或交给已有的反向代理(记得套 HTTPS)。
+    # ports:
+    #   - "127.0.0.1:8120:8120"
 
     # Docker 默认的 json-file 驱动**不限大小**,常驻进程的日志会一直涨到塞满磁盘。
     # 稳态每轮至少一行(默认 2 分钟一轮,每行约 40 字节),一年约 10MB;网络抖动时每轮还会多几行 WARN,
@@ -36,8 +45,11 @@ services:
         max-file: "3"
 
     volumes:
-      # 配置只读挂载,改完 docker compose restart 生效
+      # 配置只读挂载,改完 docker compose restart 生效。
+      # 想在 Web 控制台里改规则,换成下面那行(挂整个目录、去掉 :ro),
+      # 并让容器的 uid 1000 能写:sudo chown -R 1000:1000 ../configs
       - ../configs/config.yaml:/app/configs/config.yaml:ro
+      # - ../configs:/app/configs
       # 状态用命名卷:Docker 会按镜像里的属主初始化它,不需要手动 chown。
       # 想直接查看 state.json 就换成 ../data:/app/data,并且先执行
       #   mkdir -p ../data && sudo chown 1000:1000 ../data

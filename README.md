@@ -48,7 +48,7 @@ Single static binary, runs as a lightweight daemon, keeps state in one JSON file
 - ⚡️ **Near Real-time Monitoring**: Tracks 3 distinct event kinds: new listings, price drops, and delistings. Polls every 120s, the floor imposed by the CDN's cache TTL — see [Request Frequency](#request-frequency--cdn-caching).
 - 🎯 **Precise Spec Filtering**: Filter by model, chip (`M2`, `M3`, `M4 Pro`, `M4 Max`, etc.), CPU/GPU core counts, memory, storage capacity, colour, release year, and price range.
 - 🗂️ **History Archive**: Every listing, price change and delisting is appended to a local file by default. Months later, `-history` answers "how many times has this configuration been listed, at what price, and how fast did it sell" — see [History Archive](#history-archive).
-- 🖥️ **Web Console (optional)**: Built into the same binary. Check runtime status and logs, and browse price history charts by region and spec (delisted configurations included) — see [Web Console](#web-console).
+- 🖥️ **Web Console (optional)**: Built into the same binary. Check runtime status and logs, browse price history charts by region and spec (delisted configurations included), and edit rules without restarting — see [Web Console](#web-console).
 - 📱 **Multi-channel Delivery**: Built-in Bark support and a generic webhook (ready for Telegram, Discord, Feishu, WeCom, DingTalk, ServerChan, etc.). Automatic digest bundling prevents restock spam.
 - 🌍 **19 Regions Supported**: North America, Europe, East Asia and Oceania — full list under [Coverage](#coverage).
 - 🛡️ **Lightweight & Dependable**: Pure Go static binary, no database — state is one JSON file, and the container image is ~17MB. Features **silent initial baselines**, **fetch failures that never cause delistings**, and **round-wide rollback when delivery fails**.
@@ -516,7 +516,7 @@ archive started), `listed`, `price` or `delisted`:
 
 ## Web Console
 
-The console is built into the same binary and is off by default. When enabled, it shows runtime status, price history charts and logs in a browser. Pages and fonts are embedded in the binary; nothing is loaded from the network.
+The console is built into the same binary and is off by default. When enabled, it shows runtime status, price history charts and logs in a browser, and lets you edit rules. Pages and fonts are embedded in the binary; nothing is loaded from the network.
 
 ### 1. Enabling
 
@@ -555,6 +555,28 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
   and the state of every scope — healthy, empty result n/3, last round failed, or how long since the last success. "Recent changes" come from the history archive, so they survive restarts.
 - **Logs**: a strip of the last 72 rounds (no change / changes / undelivered and rolled back / some scope failed) above a live log tail
   you can filter by level and search. Only the latest 2000 lines are kept in memory and **cleared on restart**; the full log stays in `docker logs`, `journalctl` or launchd's log file.
+
+### 5. Editing Rules
+
+- Candidate values for dimensions and chips come from products currently on sale (same source as `-list-dims`), each with its item count. Values with nothing on sale right now are drawn dashed
+  and are still kept in the rule — normal before a new model ships, but also exactly what a misspelled key or value looks like.
+- A live panel shows how many items remain as each condition is added. The step that drops to 0 is the condition that is wrong or currently out of stock; items missed only because they lack a dimension are reported separately.
+- You review a diff before saving. **Only the lines of that one rule are rewritten**; comments, blank lines and `${VAR}` references elsewhere stay as they are.
+  Comments inside a rule follow their field and are only removed together with that field. Deleting a rule keeps the notes written above it.
+- The whole config is validated with the same checks as at startup before anything is written; if the file was changed elsewhere after you opened the page, saving is refused so neither edit overwrites the other.
+- **Changes take effect from the next round, no restart needed.** This cannot cause false alerts: rules are applied after diffing, so loosening a rule never re-announces items already on sale.
+- The page warns when the config file was edited by hand after startup and no longer matches the running rules.
+- Rules using anchors (`&`, `*`) or flow style (`{...}`) are read-only and must be edited in the file. Under `-dry-run` every rule is read-only.
+
+### 6. Enabling It per Deployment
+
+| Deployment | Enable the console | Make rules editable |
+|---|---|---|
+| Docker Compose | Put `REFURB_WEB_TOKEN` in `deploy/.env`, then uncomment the `REFURB_WEB_LISTEN` and `REFURB_WEB_TOKEN` lines and the `ports` block in `docker-compose.yml` | Swap the config mount for the commented `../configs:/app/configs` (whole directory, no `:ro`) and `sudo chown -R 1000:1000 configs` |
+| systemd | Set `web.listen: 127.0.0.1:8120` and reach it through an SSH tunnel | Uncomment the `ReadWritePaths=` line in the unit and `chown refurb` the config file |
+| launchd (macOS) | Set `web.listen: 127.0.0.1:8120` | Nothing extra (the config lives in your own directory) |
+
+When the config file is not writable, the rules page becomes read-only and says why.
 
 ---
 

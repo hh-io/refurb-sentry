@@ -111,7 +111,13 @@ func Load(path string) (*Config, []string, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("读取配置文件 %s: %w", path, err)
 	}
+	return Parse(raw, path)
+}
 
+// Parse 解析并校验配置内容,path 只用于错误信息。
+// 单独拆出来是给控制台用的:改写规则时要先校验新内容,校验通过才落盘,
+// 而不是写进去再读回来——那样校验失败时磁盘上已经是一份坏配置了。
+func Parse(raw []byte, path string) (*Config, []string, error) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(raw, &root); err != nil {
 		return nil, nil, fmt.Errorf("解析配置文件 %s: %w", path, err)

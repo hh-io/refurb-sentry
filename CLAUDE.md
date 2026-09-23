@@ -126,6 +126,11 @@
 - 控制台读运行状态只经 `Runner.Snapshot()`:里面的 `State` 是每轮结束时发布的深拷贝,
   控制台的 goroutine 绝不能碰 `Runner.st` 本身——它在监控循环里被 `Apply` 原地改写。
   概览页的数字与日报同一口径(只归档的分类不计入变动与命中),「最近变动」取自历史档案而不是另记一份。
+- **控制台改写规则只替换那一条规则所占的文本行**,不走「解析成节点树再整体序列化」(会丢空行、改缩进、
+  挪动注释)。每次改写后 `config/rulefile.go` 的 `verify` 做三重核对,另外写盘前还要过 `config.Parse`
+  与 `filter.New`——后者管分类是否存在、正则是否合法,`Parse` 不管,漏掉它能写出一份下次重启就起不来的配置。
+  热替换规则(`Runner.SetRules`)不会误报,理由同上一条「规则过滤在 diff 之后」。给 `filter.Rule` 加字段时,
+  `ruleKeys`、`EditableRule`、`renderRule` 要一起动,`TestEditableRuleCoversEveryRuleField` 守着前两处。
 - 控制台与 `-history` 共用 `history.Query` / `history.Select`,不要在 web 包里另写分组或筛选:
   两处各自演进,同一个查询在网页与终端给出不同的配置数,谁都说不清该信哪个。
   货币符号同理,前端用接口返回的 `symbol`(来自 `apple.CurrencySymbol`),不在 JS 里再抄一份符号表。

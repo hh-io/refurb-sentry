@@ -16,9 +16,10 @@ import (
 	"github.com/hh-io/refurb-sentry/internal/state"
 )
 
-// Source 是控制台读运行时状态的来源,由 app.Runner 实现。
+// Source 是控制台读运行时状态、替换规则的对象,由 app.Runner 实现。
 type Source interface {
 	Snapshot() app.Snapshot
+	SetRules([]filter.Rule) error
 }
 
 type roundJSON struct {
