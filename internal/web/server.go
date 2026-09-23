@@ -26,6 +26,9 @@ type Options struct {
 	Config  *config.Config
 	Logger  *slog.Logger
 	Version string
+	// Source 提供运行时快照;Logs 是日志缓冲。二者为 nil 时对应接口返回 503。
+	Source Source
+	Logs   *LogBuffer
 }
 
 // Server 是控制台的 HTTP 服务。
@@ -36,6 +39,8 @@ type Server struct {
 	token   string
 	history *historyCache
 	static  http.Handler
+	src     Source
+	logs    *LogBuffer
 }
 
 func New(opt Options) *Server {
@@ -49,6 +54,8 @@ func New(opt Options) *Server {
 		token:   opt.Config.Web.Token,
 		history: &historyCache{path: opt.Config.History.Path},
 		static:  http.FileServerFS(sub),
+		src:     opt.Source,
+		logs:    opt.Logs,
 	}
 }
 
@@ -57,6 +64,8 @@ func (s *Server) Handler() http.Handler {
 	api := http.NewServeMux()
 	api.HandleFunc("GET /api/meta", s.handleMeta)
 	api.HandleFunc("GET /api/history", s.handleHistory)
+	api.HandleFunc("GET /api/status", s.handleStatus)
+	api.HandleFunc("GET /api/logs", s.handleLogs)
 	api.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "没有这个接口")
 	})

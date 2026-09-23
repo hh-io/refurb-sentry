@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hh-io/refurb-sentry/internal/apple"
@@ -59,6 +60,13 @@ type Runner struct {
 	summaryAttempts int
 	// summaryFor 是 summaryAttempts 正在计的那次汇总的触发时刻,用于跨天归零。
 	summaryFor time.Time
+
+	// mon 是给 Web 控制台看的运行时信息,tally 是本轮的计数,见 monitor.go。
+	mon   monitor
+	tally roundTally
+
+	// rulesMu 保护 rules:控制台改规则时从另一个 goroutine 替换它,见 SetRules。
+	rulesMu sync.RWMutex
 
 	// version 打在启动那一行。升级完最先要确认的就是「现在跑的是哪个版本」,
 	// 而容器里只能靠 exec 进去执行 -version 才问得出来。
@@ -139,6 +147,8 @@ func NewRunner(opt Options) (*Runner, error) {
 	if r.version == "" {
 		r.version = "dev"
 	}
+	r.mon.started = time.Now()
+	r.publish(nil)
 	if at := cfg.Notify.DailySummary; at != "" {
 		// 同样已在 Validate 阶段校验过格式。
 		d, err := config.ParseDailySummary(at)
@@ -181,7 +191,9 @@ func (r *Runner) Run(ctx context.Context) error {
 		"channels", r.notif.Names(), "state", r.cfg.StatePath,
 		"tz", tzLabel(time.Now()), "daily_summary", summary, "history", archive)
 
-	if err := r.RunOnce(ctx); err != nil {
+	err := r.RunOnce(ctx)
+	r.setNextRound(time.Now().Add(r.cfg.Interval.Std()))
+	if err != nil {
 		// 首轮尚未结束就收到退出信号时,与 ticker 分支保持一致:
 		// 正常落盘退出,不要让 systemd 把它记成启动失败。
 		if ctx.Err() != nil {
@@ -198,7 +210,9 @@ func (r *Runner) Run(ctx context.Context) error {
 			r.log.Info("收到退出信号,保存状态后退出")
 			return r.save()
 		case <-ticker.C:
-			if err := r.RunOnce(ctx); err != nil {
+			err := r.RunOnce(ctx)
+			r.setNextRound(time.Now().Add(r.cfg.Interval.Std()))
+			if err != nil {
 				if ctx.Err() != nil {
 					return r.save()
 				}
@@ -209,11 +223,18 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 }
 
-// RunOnce 执行一轮完整的抓取—比对—通知。
-//
-// 刻意分成「先抓全、再统一比对」两阶段:首轮若有任何地区/分类不可用,
-// 必须在写入任何状态之前失败退出,否则会留下一份只覆盖部分范围的基线。
+// RunOnce 执行一轮完整的抓取—比对—通知,并把结果记给控制台。
 func (r *Runner) RunOnce(ctx context.Context) error {
+	start := time.Now()
+	r.tally = roundTally{}
+	err := r.runOnce(ctx)
+	r.finishRound(start, err)
+	return err
+}
+
+// runOnce 刻意分成「先抓全、再统一比对」两阶段:首轮若有任何地区/分类不可用,
+// 必须在写入任何状态之前失败退出,否则会留下一份只覆盖部分范围的基线。
+func (r *Runner) runOnce(ctx context.Context) error {
 	var results []fetched
 	var fatal []error
 
@@ -224,9 +245,11 @@ func (r *Runner) RunOnce(ctx context.Context) error {
 
 		grid, err := r.client.FetchGrid(ctx, sc.region, sc.category)
 		if err != nil {
-			switch {
-			case ctx.Err() != nil:
+			if ctx.Err() != nil {
 				return ctx.Err()
+			}
+			r.noteScopeFailed(sc, err, time.Now())
+			switch {
 
 			case errors.Is(err, apple.ErrCategoryNotAvailable):
 				// 该地区根本没有这个分类,重试再多次也没用。
@@ -253,6 +276,7 @@ func (r *Runner) RunOnce(ctx context.Context) error {
 			r.log.Warn("部分商品价格无法解析已跳过", "scope", sc.String(), "skipped", grid.Skipped)
 		}
 		r.log.Debug("抓取完成", "scope", sc.String(), "products", len(grid.Products))
+		r.noteScopeOK(sc, grid, time.Now())
 		if err := r.fillMissingMemory(ctx, sc, grid); err != nil {
 			return err
 		}
@@ -309,6 +333,7 @@ func (r *Runner) reconcile(ctx context.Context, results []fetched, now time.Time
 
 	// 只归档的分类必须在规则之前挡掉:没写 categories 的规则、以及空规则集(放行全部)
 	// 都会命中任何分类,交给规则去挡等于把用户没打算监控的分类推到手机上。
+	r.tally.events = len(events)
 	events = pushable(events, r.archiveOnlyCategories())
 
 	// 计数放在 Apply 之后、推送之前:它与基线同属一份状态,
@@ -316,6 +341,7 @@ func (r *Runner) reconcile(ctx context.Context, results []fetched, now time.Time
 	r.st.CountEvents(events)
 
 	matched, delivered := r.dispatch(ctx, events)
+	r.tally.matched = len(matched)
 	if !delivered {
 		r.rollbacks++
 		if r.rollbacks > maxRollbacks {
@@ -330,6 +356,7 @@ func (r *Runner) reconcile(ctx context.Context, results []fetched, now time.Time
 		// 有事件一条渠道都没送出去(例如 Bark 宕机)。回滚到本轮开始前的基线,
 		// 让这批变动下一轮重新产生并重试推送,而不是被永久吞掉。
 		r.st.Restore(snapshot)
+		r.tally.rolledBack = true
 		r.log.Error("本轮存在未送达的通知,已回滚基线,下一轮将重试",
 			"rounds", r.rollbacks, "max", maxRollbacks)
 		return nil
@@ -338,6 +365,14 @@ func (r *Runner) reconcile(ctx context.Context, results []fetched, now time.Time
 	r.st.CountPushed(matched)
 	r.recordHistory(snapshot, now)
 	return r.save()
+}
+
+// ruleSet 返回当前生效的规则集。规则可能被控制台在另一个 goroutine 里替换,
+// 一处调用内要用同一份规则的话,先取到局部变量再用。
+func (r *Runner) ruleSet() *filter.Set {
+	r.rulesMu.RLock()
+	defer r.rulesMu.RUnlock()
+	return r.rules
 }
 
 // unavailableScopeError 说明首轮遇到的不可用范围该去配置的哪里改。
@@ -516,7 +551,7 @@ func (r *Runner) maybeDailySummary(ctx context.Context, now time.Time) error {
 		var lastSeen time.Time
 		for _, e := range entries {
 			p := e.Product()
-			if ok, _ := r.rules.Match(p, filter.ParseSpec(p.Title)); ok {
+			if ok, _ := r.ruleSet().Match(p, filter.ParseSpec(p.Title)); ok {
 				matches++
 			}
 			if e.LastSeen.After(lastSeen) {
@@ -580,7 +615,7 @@ func (r *Runner) dispatch(ctx context.Context, events []state.Event) ([]state.Ev
 	matched := make([]state.Event, 0, len(events))
 	for _, ev := range events {
 		spec := filter.ParseSpec(ev.Product.Title)
-		ok, names := r.rules.Match(ev.Product, spec)
+		ok, names := r.ruleSet().Match(ev.Product, spec)
 		if !ok {
 			continue
 		}
@@ -873,7 +908,7 @@ func (r *Runner) fillMissingMemory(ctx context.Context, sc scope, grid *apple.Gr
 	}
 	forHistory := r.cfg.History.IsEnabled()
 	// 既不归档、也没有任何规则按内存过滤时,补齐不会改变任何结果,这些请求全是白发的。
-	if !forHistory && !r.rules.UsesDimension(apple.MemoryDimension) {
+	if !forHistory && !r.ruleSet().UsesDimension(apple.MemoryDimension) {
 		return nil
 	}
 	// 只在这个分类本来就有内存维度、仅个别商品缺失时才补。
@@ -894,7 +929,7 @@ func (r *Runner) fillMissingMemory(ctx context.Context, sc scope, grid *apple.Gr
 		// 机型、芯片、容量、价格列表页都已给全,凭它们就能判定不可能命中的商品,
 		// 再去看详情页也是白看:内存是它唯一还没定的条件,而其余条件已经否决了它。
 		// 实测这一步把 CN mac 的补齐请求从 45 个降到 20 个。档案要的是全部商品,开启时不做这层裁剪。
-		if !forHistory && !r.rules.MayMatchWithout(*p, filter.ParseSpec(p.Title), apple.MemoryDimension) {
+		if !forHistory && !r.ruleSet().MayMatchWithout(*p, filter.ParseSpec(p.Title), apple.MemoryDimension) {
 			skipped++
 			continue
 		}

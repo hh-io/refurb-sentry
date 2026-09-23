@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -61,7 +62,12 @@ func run(configPath string, once, dryRun, listDims, skeleton, showHistory bool, 
 		return err
 	}
 
-	log := newLogger(cfg.LogLevel)
+	// 控制台开着时,日志同时写一份到内存缓冲,供日志页读取。
+	var logBuf *web.LogBuffer
+	if cfg.Web.Enabled() {
+		logBuf = web.NewLogBuffer(web.DefaultLogLines)
+	}
+	log := newLogger(cfg.LogLevel, logBuf)
 	for _, w := range warnings {
 		log.Warn(w)
 	}
@@ -130,7 +136,7 @@ func run(configPath string, once, dryRun, listDims, skeleton, showHistory bool, 
 		return runner.RunOnce(ctx)
 	}
 	if cfg.Web.Enabled() {
-		if err := startWeb(ctx, cfg, log); err != nil {
+		if err := startWeb(ctx, cfg, log, runner, logBuf); err != nil {
 			return err
 		}
 	}
@@ -140,12 +146,12 @@ func run(configPath string, once, dryRun, listDims, skeleton, showHistory bool, 
 // startWeb 同步建好监听再在后台提供服务:端口被占用这类错误应当让进程启动失败,
 // 而不是只在日志里留一行、让人以为控制台开着。
 // 只在常驻模式下启动:-once 跑完就退出,开一个转瞬即逝的端口没有意义。
-func startWeb(ctx context.Context, cfg *config.Config, log *slog.Logger) error {
+func startWeb(ctx context.Context, cfg *config.Config, log *slog.Logger, src web.Source, logs *web.LogBuffer) error {
 	ln, err := net.Listen("tcp", cfg.Web.Listen)
 	if err != nil {
 		return fmt.Errorf("控制台无法监听 %s: %w", cfg.Web.Listen, err)
 	}
-	srv := web.New(web.Options{Config: cfg, Logger: log, Version: version})
+	srv := web.New(web.Options{Config: cfg, Logger: log, Version: version, Source: src, Logs: logs})
 	go func() {
 		if err := srv.Serve(ctx, ln); err != nil {
 			log.Error("控制台异常退出,监控本身不受影响", "err", err)
@@ -197,7 +203,9 @@ func buildNotifiers(cfg *config.Config, dryRun bool) ([]notify.Notifier, error) 
 	return out, nil
 }
 
-func newLogger(level string) *slog.Logger {
+// newLogger 在 extra 非 nil 时把每一行同时写给它(控制台的日志缓冲)。
+// 用 *web.LogBuffer 而不是 io.Writer 作参数类型:传一个 nil 接口值进 MultiWriter 会在写日志时 panic。
+func newLogger(level string, extra *web.LogBuffer) *slog.Logger {
 	var l slog.Level
 	switch strings.ToLower(level) {
 	case "debug":
@@ -209,5 +217,9 @@ func newLogger(level string) *slog.Logger {
 	default:
 		l = slog.LevelInfo
 	}
-	return slog.New(newConsoleHandler(os.Stderr, l))
+	var w io.Writer = os.Stderr
+	if extra != nil {
+		w = io.MultiWriter(os.Stderr, extra)
+	}
+	return slog.New(newConsoleHandler(w, l))
 }

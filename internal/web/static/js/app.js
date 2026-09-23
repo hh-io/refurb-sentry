@@ -1,12 +1,16 @@
 // 控制台入口:哈希路由与外框。每个页面是一个模块,导出 mount(view, ctx),
 // 可返回一个清理函数(停掉定时器、中止请求),切页时调用。
 import { api, h, emptyState } from './lib.js';
+import * as overviewPage from './overview.js';
 import * as historyPage from './history.js';
+import * as logsPage from './logs.js';
 
 const pages = {
+  overview: overviewPage,
   history: historyPage,
+  logs: logsPage,
 };
-const defaultRoute = 'history';
+const defaultRoute = 'overview';
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -49,12 +53,37 @@ async function render() {
   }
 }
 
+// 侧栏的运行状态每 15 秒取一次,倒计时每秒按手上的那份数据重算,不必每秒请求。
+const STATUS_MS = 15000;
+let status = null;
+let statusErr = '';
+
+async function pollStatus() {
+  try {
+    status = await api('/api/status');
+    statusErr = '';
+  } catch (err) {
+    statusErr = err.message;
+  }
+  drawStatus();
+  setTimeout(pollStatus, STATUS_MS);
+}
+
+function drawStatus() {
+  const el = document.getElementById('side-live');
+  if (!status && !statusErr) return;
+  el.hidden = false;
+  overviewPage.sideStatus(el, status, meta, statusErr);
+}
+
 async function init() {
   window.addEventListener('hashchange', render);
   await render();
   if (meta) {
     document.getElementById('version').textContent = meta.version;
     if (meta.auth) document.getElementById('logout').hidden = false;
+    pollStatus();
+    setInterval(drawStatus, 1000);
   }
 }
 

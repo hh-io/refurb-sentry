@@ -48,7 +48,7 @@ Single static binary, runs as a lightweight daemon, keeps state in one JSON file
 - ⚡️ **Near Real-time Monitoring**: Tracks 3 distinct event kinds: new listings, price drops, and delistings. Polls every 120s, the floor imposed by the CDN's cache TTL — see [Request Frequency](#request-frequency--cdn-caching).
 - 🎯 **Precise Spec Filtering**: Filter by model, chip (`M2`, `M3`, `M4 Pro`, `M4 Max`, etc.), CPU/GPU core counts, memory, storage capacity, colour, release year, and price range.
 - 🗂️ **History Archive**: Every listing, price change and delisting is appended to a local file by default. Months later, `-history` answers "how many times has this configuration been listed, at what price, and how fast did it sell" — see [History Archive](#history-archive).
-- 🖥️ **Web Console (optional)**: Built into the same binary. Browse price history charts by region and spec, delisted configurations included — see [Web Console](#web-console).
+- 🖥️ **Web Console (optional)**: Built into the same binary. Check runtime status and logs, and browse price history charts by region and spec (delisted configurations included) — see [Web Console](#web-console).
 - 📱 **Multi-channel Delivery**: Built-in Bark support and a generic webhook (ready for Telegram, Discord, Feishu, WeCom, DingTalk, ServerChan, etc.). Automatic digest bundling prevents restock spam.
 - 🌍 **19 Regions Supported**: North America, Europe, East Asia and Oceania — full list under [Coverage](#coverage).
 - 🛡️ **Lightweight & Dependable**: Pure Go static binary, no database — state is one JSON file, and the container image is ~17MB. Features **silent initial baselines**, **fetch failures that never cause delistings**, and **round-wide rollback when delivery fails**.
@@ -516,7 +516,7 @@ archive started), `listed`, `price` or `delisted`:
 
 ## Web Console
 
-The console is built into the same binary and is off by default. When enabled, it lets you browse price history in a browser. Pages and fonts are embedded in the binary; nothing is loaded from the network.
+The console is built into the same binary and is off by default. When enabled, it shows runtime status, price history charts and logs in a browser. Pages and fonts are embedded in the binary; nothing is loaded from the network.
 
 ### 1. Enabling
 
@@ -548,6 +548,13 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
 - Grouping and filtering share code with `-history`, so the web page and the terminal agree.
 - When filtering by memory, sales missing the memory dimension are counted in a notice instead of silently disappearing.
 - On narrow (phone) screens the layout switches to a list page and a detail page.
+
+### 4. Overview & Logs
+
+- **Overview**: items in stock, listings / price drops / delistings and pushes since the last daily summary, items currently matching your rules (same numbers as the daily summary),
+  and the state of every scope — healthy, empty result n/3, last round failed, or how long since the last success. "Recent changes" come from the history archive, so they survive restarts.
+- **Logs**: a strip of the last 72 rounds (no change / changes / undelivered and rolled back / some scope failed) above a live log tail
+  you can filter by level and search. Only the latest 2000 lines are kept in memory and **cleared on restart**; the full log stays in `docker logs`, `journalctl` or launchd's log file.
 
 ---
 

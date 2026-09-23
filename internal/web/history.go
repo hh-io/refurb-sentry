@@ -26,27 +26,47 @@ type historyCache struct {
 	mu    sync.Mutex
 	size  int64
 	mod   time.Time
+	recs  []history.Record
 	sales []history.Sale
 	bad   int
 }
 
 func (c *historyCache) load() ([]history.Sale, int, error) {
+	if err := c.refresh(); err != nil {
+		return nil, 0, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.sales, c.bad, nil
+}
+
+// records 返回原始记录(按写入顺序)。概览页的「最近变动」要看逐条的调价,折叠后就没了。
+func (c *historyCache) records() ([]history.Record, error) {
+	if err := c.refresh(); err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.recs, nil
+}
+
+func (c *historyCache) refresh() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	fi, err := os.Stat(c.path)
 	if err != nil {
-		return nil, 0, err
+		return err
 	}
 	if c.sales != nil && fi.Size() == c.size && fi.ModTime().Equal(c.mod) {
-		return c.sales, c.bad, nil
+		return nil
 	}
 	recs, bad, err := history.Read(c.path)
 	if err != nil {
-		return nil, 0, err
+		return err
 	}
-	c.sales, c.bad = history.Fold(recs), bad
+	c.recs, c.sales, c.bad = recs, history.Fold(recs), bad
 	c.size, c.mod = fi.Size(), fi.ModTime()
-	return c.sales, c.bad, nil
+	return nil
 }
 
 type pricePoint struct {

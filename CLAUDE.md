@@ -123,6 +123,9 @@
 - **控制台鉴权两种模式,见 `internal/web/auth.go`**:监听非回环地址必须配 `web.token`(`Validate` 拒绝启动,
   不是 warning——控制台能改写配置);没配口令时只认 Host 为回环地址的请求,挡 DNS 重绑定。
   容器里只能监听 0.0.0.0,所以 Docker 部署必配口令,程序分辨不出宿主机只映射到了 127.0.0.1。
+- 控制台读运行状态只经 `Runner.Snapshot()`:里面的 `State` 是每轮结束时发布的深拷贝,
+  控制台的 goroutine 绝不能碰 `Runner.st` 本身——它在监控循环里被 `Apply` 原地改写。
+  概览页的数字与日报同一口径(只归档的分类不计入变动与命中),「最近变动」取自历史档案而不是另记一份。
 - 控制台与 `-history` 共用 `history.Query` / `history.Select`,不要在 web 包里另写分组或筛选:
   两处各自演进,同一个查询在网页与终端给出不同的配置数,谁都说不清该信哪个。
   货币符号同理,前端用接口返回的 `symbol`(来自 `apple.CurrencySymbol`),不在 JS 里再抄一份符号表。
@@ -138,7 +141,7 @@
 
 | 改了什么 | 必须一起改 |
 |---|---|
-| 日志行格式 | 稳态体积估算(**每行约 40 字节、一年约 10MB**)出现在两版 README、`deploy/docker-compose.yml` 与 `deploy/com.refurb-sentry.plist` 的注释里——这四处的读者都要就地看到这个数。曾经 README 写 25MB 而 compose 写 50MB,谁都不知道该信哪个 |
+| 日志行格式 | `internal/web/logbuf.go` 按固定列宽从行首切出时间与级别(改了列宽,控制台日志页的级别筛选会静默失效,`TestLogBufferParsesConsoleLines` 会红);稳态体积估算(**每行约 40 字节、一年约 10MB**)出现在两版 README、`deploy/docker-compose.yml` 与 `deploy/com.refurb-sentry.plist` 的注释里——这四处的读者都要就地看到这个数。曾经 README 写 25MB 而 compose 写 50MB,谁都不知道该信哪个 |
 | 参数、规则字段、地区/分类、行为约束 | `README.md`(英)与 `README.zh-CN.md`(中)内容对等、顶部互链。只改一版会留下一份静默过期的文档 |
 | 新增地区 | `internal/apple/regions.go` 加一行(启动校验会验证可用性);`.github/ISSUE_TEMPLATE/spec_parse.yml` 的地区下拉是**手抄清单**,漏了不报错,只会让新地区的用户提不了规格解析 issue;新语种要抓真实标题补进 `TestParseSpecNanoTexture`,纳米纹理的写法认不出来同样不报错;新货币还要补 `internal/apple/model.go` 的符号表,否则展示退化成 "XXX 999" |
 
