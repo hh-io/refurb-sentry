@@ -159,3 +159,17 @@ func TestStatusWithoutSource(t *testing.T) {
 		t.Fatalf("没有运行时来源时应返回 503,得到 %d", got)
 	}
 }
+
+func TestStatusRecentNeverNullWhenHistoryMissing(t *testing.T) {
+	s := newTestServer(t, "", nil)
+	s.src = fakeSource{snap: app.Snapshot{State: state.New()}}
+	r := get(t, s, "/api/status")
+	if r.Code != http.StatusOK {
+		t.Fatalf("%d %s", r.Code, r.Body)
+	}
+	// 历史文件不存在时,recent 必须序列化为 [] 而非 null,
+	// 否则前端 st.recent.map 会直接报 TypeError 导致概览卡片以下全部白屏。
+	if !strings.Contains(r.Body.String(), `"recent":[]`) {
+		t.Fatalf("历史档案不存在时 recent 必须为 [],实际输出: %s", r.Body.String())
+	}
+}

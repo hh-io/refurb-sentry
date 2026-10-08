@@ -196,7 +196,10 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "读取历史档案失败: "+err.Error())
 			return
 		}
-		resp.Recent = recent
+		// 档案文件还不存在时 recent 为 nil,保留初始化的空切片:赋过去会序列化成 null。
+		if recent != nil {
+			resp.Recent = recent
+		}
 	}
 	writeJSON(w, resp)
 }

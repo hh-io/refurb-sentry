@@ -88,7 +88,7 @@ export function mount(view) {
   }
 
   function renderEvents(st) {
-    const rows = st.recent.map((ev) => {
+    const rows = (st.recent || []).map((ev) => {
       const [label, cls] = KIND[ev.kind];
       const at = toDate(ev.at);
       const today = new Date().toDateString() === at.toDateString();
