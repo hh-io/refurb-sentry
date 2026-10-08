@@ -2,6 +2,7 @@ package history
 
 import (
 	"github.com/hh-io/refurb-sentry/internal/apple"
+	"github.com/hh-io/refurb-sentry/internal/catalog"
 	"github.com/hh-io/refurb-sentry/internal/filter"
 )
 
@@ -52,8 +53,8 @@ func (q Query) Filter() (Filter, error) {
 	return Filter{Sets: []*filter.Set{set}, NanoTexture: q.NanoTexture}, nil
 }
 
-// 这两个维度只有查询用得到,不像内存与容量那样被抓取逻辑引用,因此定义在这里。
-const (
-	ModelDimension = "refurbClearModel"
-	ColorDimension = "dimensionColor"
-)
+// 机型维度同时决定 SPU,键名只在 catalog 包里写一次。
+const ModelDimension = catalog.ModelDimension
+
+// ColorDimension 只有查询用得到,不像内存与容量那样被抓取逻辑引用,因此定义在这里。
+const ColorDimension = "dimensionColor"

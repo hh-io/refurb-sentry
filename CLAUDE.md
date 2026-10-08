@@ -21,7 +21,7 @@
   而规则把维度缺失判为不匹配,于是「内存 32GB 以上」这类规则会**静默漏掉整整一档机型**。
   `http.fill_missing_memory` 为此补抓详情页;它的解析判据、四条边界与「懒补齐」的取舍
   见 `internal/apple/detail.go` 与 `runner.go` 的 `fillMissingMemory`。
-- 数据源**没有库存数量**。事件只能是上架/降价/下架。
+- 数据源**没有库存数量**。事件只能是上架/降价/下架;货架页的「在架」也只说到有哪几个货号挂在页面上。
 - 地区×分类矩阵是稀疏的,三种情况必须分开处理:CN/HK 的 iphone、appletv 返回 **404**;
   US 的 appletv/airpods/homepod 返回 200 但无 bootstrap。见 `internal/apple/fetch.go`。
 - 货币护栏只能发现跨币种的串站。**BE/DE/ES/FR/IE/IT/NL 同为 EUR**,
@@ -131,6 +131,19 @@
   与 `filter.New`——后者管分类是否存在、正则是否合法,`Parse` 不管,漏掉它能写出一份下次重启就起不来的配置。
   热替换规则(`Runner.SetRules`)不会误报,理由同上一条「规则过滤在 diff 之后」。给 `filter.Rule` 加字段时,
   `ruleKeys`、`EditableRule`、`renderRule` 要一起动,`TestEditableRuleCoversEveryRuleField` 守着前两处。
+- **SPU / SKU 是读取时推导的视图,不落盘**(`internal/catalog`):不改 `State`、不升 `stateVersion`、档案不迁移,
+  归类判据日后修正了,旧数据跟着修正。SPU =「机型 + 屏幕尺寸」;**SKU 的键是「归一化标题 + 全部维度」,
+  不是一组固定的结构化字段**——CN 站实测,只用结构化字段会把不同配置并成一个:纳米纹理的深空黑色
+  14 英寸 MacBook Pro 被上游的 `dimensionColor` 标成 `silver`;Mac mini 的千兆 / 10Gb 以太网、
+  Studio Display 与 XDR、显示器的两种支架都只写在标题里。标题里还夹着不可见字符(同一机型带纳米纹理的那几款
+  「配备」之间有 U+200D),键里要去掉 `\p{Cf}`。也不拿货号当键:再次上架是否沿用货号没有实测过。
+  历史价格页的分组(`history.groupKey`)与货架页用的是同一个键,`TestCatalogKeyMatchesHistoryGroupKey` 守着,
+  货架上「价格历史」的链接靠它才落得到同一个配置。见 `catalog.Identify` 的注释。
+- **货架页的勾选项必须都能原样写进规则**(维度进 `dimensions`,芯片进 `chips`),不要加只在页面上生效的筛选:
+  那会让「看到的」与「会通知的」对不上。前端的筛选只是即时反馈,命中件数与写入的规则原文一律取自
+  `/api/rules/preview` 与 `/api/rules/diff`。圈定 SPU 的维度条件由接口给出(`catalogSPU.Dims`),
+  前端不写死任何维度键名。规则表达不了的差别(核心数、纳米纹理、被标错的外观)如实留在列表里让用户看见,
+  两版 README 都写明了。
 - 控制台与 `-history` 共用 `history.Query` / `history.Select`,不要在 web 包里另写分组或筛选:
   两处各自演进,同一个查询在网页与终端给出不同的配置数,谁都说不清该信哪个。
   货币符号同理,前端用接口返回的 `symbol`(来自 `apple.CurrencySymbol`),不在 JS 里再抄一份符号表。
@@ -180,7 +193,7 @@ go test ./... && go vet ./... && gofmt -l .
 ./refurb-sentry -config configs/config.yaml -list-dims -skeleton    # 另附可粘贴的规则骨架
 ./refurb-sentry -config configs/config.yaml -once -dry-run
 ./refurb-sentry -config configs/config.yaml -history -chip "M5 Pro" -memory 32gb   # 查历史档案
-REFURB_WEB_LISTEN=127.0.0.1:8120 ./refurb-sentry -config configs/config.yaml -dry-run   # 看控制台
+REFURB_WEB_LISTEN=127.0.0.1:8120 ./refurb-sentry -config configs/config.yaml -dry-run   # 看控制台(货架页可看,建规则在试运行下只读)
 ```
 
 CI(`.github/workflows/ci.yml`)在每次 push / PR 上跑同样的三项检查。

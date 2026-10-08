@@ -48,7 +48,7 @@ Single static binary, runs as a lightweight daemon, keeps state in one JSON file
 - ⚡️ **Near Real-time Monitoring**: Tracks 3 distinct event kinds: new listings, price drops, and delistings. Polls every 120s, the floor imposed by the CDN's cache TTL — see [Request Frequency](#request-frequency--cdn-caching).
 - 🎯 **Precise Spec Filtering**: Filter by model, chip (`M2`, `M3`, `M4 Pro`, `M4 Max`, etc.), CPU/GPU core counts, memory, storage capacity, colour, release year, and price range.
 - 🗂️ **History Archive**: Every listing, price change and delisting is appended to a local file by default. Months later, `-history` answers "how many times has this configuration been listed, at what price, and how fast did it sell" — see [History Archive](#history-archive).
-- 🖥️ **Web Console (optional)**: Built into the same binary. Check runtime status and logs, browse price history charts by region and spec (delisted configurations included), and edit rules without restarting — see [Web Console](#web-console).
+- 🖥️ **Web Console (optional)**: Built into the same binary. Check runtime status and logs, browse what is in stock right now by model with direct store links, tick specs to create an alert rule, browse price history charts by region and spec (delisted configurations included), and edit rules without restarting — see [Web Console](#web-console).
 - 📱 **Multi-channel Delivery**: Built-in Bark support and a generic webhook (ready for Telegram, Discord, Feishu, WeCom, DingTalk, ServerChan, etc.). Automatic digest bundling prevents restock spam.
 - 🌍 **19 Regions Supported**: North America, Europe, East Asia and Oceania — full list under [Coverage](#coverage).
 - 🛡️ **Lightweight & Dependable**: Pure Go static binary, no database — state is one JSON file, and the container image is ~17MB. Features **silent initial baselines**, **fetch failures that never cause delistings**, and **round-wide rollback when delivery fails**.
@@ -445,6 +445,9 @@ are rejected otherwise; separate multiple values with commas, which are ORed:
 - Matching **reuses the rule engine**, with exactly the semantics of `rules`: a missing
   dimension does not match, chip and core counts are parsed from the title.
 - Results are grouped by configuration, most recent activity first, one line per listing.
+  "Same configuration" means the same title and the same dimensions (titles differing only in
+  whitespace or invisible characters count as equal), regardless of part number; if upstream
+  rewords a title, that configuration is treated as two, before and after the change.
   `≤` means the product was already in stock when the archive started, so its real
   listing time is only known to be no later than that, and time in stock is shown as `≥`;
   a `≤` before the delisting time works the same way, see
@@ -516,7 +519,7 @@ archive started), `listed`, `price` or `delisted`:
 
 ## Web Console
 
-The console is built into the same binary and is off by default. When enabled, it shows runtime status, price history charts and logs in a browser, and lets you edit rules. Pages and fonts are embedded in the binary; nothing is loaded from the network.
+The console is built into the same binary and is off by default. When enabled, it shows runtime status, the current shelf, price history charts and logs in a browser, and lets you create and edit rules. Pages and fonts are embedded in the binary; nothing is loaded from the network.
 
 ### 1. Enabling
 
@@ -539,7 +542,24 @@ Setting `REFURB_WEB_LISTEN=""` explicitly disables it. The console only starts i
   Generate one with `openssl rand -hex 16`. Put HTTPS in front when exposing it through a reverse proxy.
 - Pages ship with a strict CSP that runs no inline script; write requests check their origin and cross-site submissions are rejected.
 
-### 3. Price History
+### 3. Shelf
+
+Browse what the refurbished store has in stock right now, by model (SPU) and configuration (SKU). A model is "model + screen size" — the 14-inch and 16-inch MacBook Pro are two models;
+a configuration is the exact spec under it: chip and core counts, memory, storage, release year, finish, nano-texture or not.
+
+- One row per configuration: current price, all-time low (from the history archive), a **direct link to the store page**, and a link to that configuration's price history.
+  Switch to "含已下架" to include configurations sold before but not in stock now.
+- **Tick specs to create a rule**: several values in one row (chip, year, memory, capacity, …) mean "any of", different rows mean "all of", and an untouched row means no constraint.
+  A side panel shows live how many in-stock items the selection matches and the exact rule text that will be written; one click appends it to `rules:`, effective from the next round.
+  Values with nothing in stock can still be ticked — that is precisely "tell me when it shows up". "只选它" on a row sets the selection to exactly that configuration.
+- Configurations already covered by a rule are tagged with the rule's name.
+- **"In stock" is not a quantity**: the data source has no stock counts, only whether a part number is listed right now.
+- Rules can only express dimensions, chips and price. Different core counts, nano-texture and finish cannot always be told apart by the selection
+  (the finish dimension is known to be mislabelled upstream: the space black nano-texture 14-inch MacBook Pro is tagged `silver`); trust the configurations left in the list and the match count in the panel,
+  and add a title regex on the Rules page when you need a finer split.
+- Products without a model dimension are grouped under "未归类": viewable, but no rule can be created from them; the same goes for archive-only categories.
+
+### 4. Price History
 
 Filter by region and category, then narrow by model, chip, memory and storage (values within one field are OR, fields are AND — same as `-history`).
 Each configuration shows a stepped price line across its sales: shaded bands mark when it was on sale, the dashed line is the all-time low, and hovering reads out the price at any moment.
@@ -549,14 +569,14 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
 - When filtering by memory, sales missing the memory dimension are counted in a notice instead of silently disappearing.
 - On narrow (phone) screens the layout switches to a list page and a detail page.
 
-### 4. Overview & Logs
+### 5. Overview & Logs
 
 - **Overview**: items in stock, listings / price drops / delistings and pushes since the last daily summary, items currently matching your rules (same numbers as the daily summary),
   and the state of every scope — healthy, empty result n/3, last round failed, or how long since the last success. "Recent changes" come from the history archive, so they survive restarts.
 - **Logs**: a strip of the last 72 rounds (no change / changes / undelivered and rolled back / some scope failed) above a live log tail
   you can filter by level and search. Only the latest 2000 lines are kept in memory and **cleared on restart**; the full log stays in `docker logs`, `journalctl` or launchd's log file.
 
-### 5. Editing Rules
+### 6. Editing Rules
 
 - Candidate values for dimensions and chips come from products currently on sale (same source as `-list-dims`), each with its item count. Values with nothing on sale right now are drawn dashed
   and are still kept in the rule — normal before a new model ships, but also exactly what a misspelled key or value looks like.
@@ -569,7 +589,7 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
 - The page warns when the config file was edited by hand after startup and no longer matches the running rules.
 - Rules using anchors (`&`, `*`) or flow style (`{...}`) are read-only and must be edited in the file. Under `-dry-run` every rule is read-only.
 
-### 6. Enabling It per Deployment
+### 7. Enabling It per Deployment
 
 | Deployment | Enable the console | Make rules editable |
 |---|---|---|

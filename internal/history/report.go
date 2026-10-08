@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hh-io/refurb-sentry/internal/apple"
+	"github.com/hh-io/refurb-sentry/internal/catalog"
 	"github.com/hh-io/refurb-sentry/internal/filter"
 )
 
@@ -69,21 +70,11 @@ func (g Group) Latest() Sale { return g.Sales[len(g.Sales)-1] }
 // PriceRange 返回这个配置历次售卖出现过的最低价与最高价。
 func (g Group) PriceRange() (lo, hi int64) { return priceRange(g.Sales) }
 
-// groupKey 用规格而不是货号分组:同一配置再次上架是否沿用同一个货号没有实测过,
-// 按规格分组在两种情况下都成立。标题里已含颜色、芯片与核心数,再补上
-// 标题里没有的维度(内存、容量等)就足以区分配置。
-func groupKey(s Sale, spec filter.Spec) string {
-	keys := make([]string, 0, len(s.Dimensions))
-	for k := range s.Dimensions {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s|%s|%s|%s|%d|%d|%t", s.Region, s.Category, s.Currency, spec.Chip, spec.CPUCores, spec.GPUCores, spec.NanoTexture)
-	for _, k := range keys {
-		fmt.Fprintf(&b, "|%s=%s", k, s.Dimensions[k])
-	}
-	return b.String()
+// groupKey 按 SKU 分组。归类判据与它为什么不用货号、也不只用结构化字段,见 catalog.Identify。
+// Web 控制台的货架页用的是同一个键,所以两处对「这是不是同一个配置」的回答一致,
+// 货架上的配置也能凭它直接跳到自己的价格历史。
+func groupKey(s Sale) string {
+	return catalog.Identify(s.Product()).Key
 }
 
 // Select 筛出匹配的售卖并按配置分组,最近有动静的配置排在前面。
@@ -102,7 +93,7 @@ func Select(sales []Sale, f Filter) (groups []Group, unknown int) {
 			}
 			continue
 		}
-		k := groupKey(s, spec)
+		k := groupKey(s)
 		i, ok := index[k]
 		if !ok {
 			i = len(groups)

@@ -2,12 +2,14 @@
 // 可返回一个清理函数(停掉定时器、中止请求),切页时调用。
 import { api, h, emptyState } from './lib.js';
 import * as overviewPage from './overview.js';
+import * as catalogPage from './catalog.js';
 import * as historyPage from './history.js';
 import * as rulesPage from './rules.js';
 import * as logsPage from './logs.js';
 
 const pages = {
   overview: overviewPage,
+  catalog: catalogPage,
   history: historyPage,
   rules: rulesPage,
   logs: logsPage,

@@ -76,6 +76,7 @@ func (s *Server) Handler() http.Handler {
 	api.HandleFunc("GET /api/meta", s.handleMeta)
 	api.HandleFunc("GET /api/history", s.handleHistory)
 	api.HandleFunc("GET /api/status", s.handleStatus)
+	api.HandleFunc("GET /api/catalog", s.handleCatalog)
 	api.HandleFunc("GET /api/logs", s.handleLogs)
 	api.HandleFunc("GET /api/rules", s.handleRules)
 	api.HandleFunc("POST /api/rules/preview", s.handleRulePreview)
