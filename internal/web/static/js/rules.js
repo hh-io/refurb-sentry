@@ -11,7 +11,8 @@ const NEW = 'new';
 function blankRule(categories) {
   return {
     name: '', regions: [], categories: categories.length === 1 ? [...categories] : [],
-    dimensions: [], chips: [], min_cpu_cores: 0, min_gpu_cores: 0, title_match: '', min_price: 0, max_price: 0,
+    dimensions: [], chips: [], min_cpu_cores: 0, min_gpu_cores: 0, min_memory_gb: 0, min_storage_gb: 0,
+    title_match: '', min_price: 0, max_price: 0,
   };
 }
 
@@ -24,7 +25,7 @@ function canon(r) {
   });
 }
 
-export function mount(view) {
+export function mount(view, { params }) {
   let data = null;
   let sel = 0;
   const drafts = new Map();
@@ -35,7 +36,7 @@ export function mount(view) {
   let stopped = false;
   let closePop = null;
 
-  const sub = h('p', { text: '规则之间任一命中即推送;一条规则内的条件必须同时满足。规则只决定推不推,不影响抓取与历史档案。' });
+  const sub = h('p', { text: '高级编辑:直接编辑规则的全部字段,包括标题正则与任意维度。规则之间任一命中即推送;一条规则内的条件必须同时满足。' });
   const pathTag = h('span', { class: 'tag k-mute lg mono' });
   const notes = h('div', { class: 'notes' });
   const listEl = h('div', { class: 'rule-list' });
@@ -43,7 +44,7 @@ export function mount(view) {
   const previewEl = h('div', { class: 'preview', 'aria-live': 'polite' });
   const saveEl = h('section', { class: 'card savebar', hidden: true, 'aria-label': '待保存的修改' });
   view.append(
-    h('header', { class: 'page-head' }, h('div', null, h('h1', { text: '规则' }), sub), pathTag),
+    h('header', { class: 'page-head' }, h('div', null, h('h1', { text: '高级编辑' }), sub), pathTag),
     notes,
     h('section', { class: 'rules-grid' }, listEl, editorEl, previewEl),
     saveEl,
@@ -336,6 +337,8 @@ export function mount(view) {
       num('max_price', '价格上限', '不限', 'any'),
       num('min_cpu_cores', 'CPU 核心数下限', '不限'),
       num('min_gpu_cores', 'GPU 核心数下限', '不限'),
+      num('min_memory_gb', '内存下限(GB)', '不限'),
+      num('min_storage_gb', '存储下限(GB,1TB 填 1024)', '不限'),
       h('div', { class: 'field wide' }, h('label', { class: 'lbl', for: 'rule-title', text: '标题正则' }), title,
         h('span', { class: 'hint', text: '维度里没有的信息(颜色文案、表带)只能靠标题。跑在归一化后的标题上,空白建议写成 \\s*。' })));
   }
@@ -402,7 +405,7 @@ export function mount(view) {
     const parts = [dark];
     const d = draft();
     const noCond = !(d.dimensions || []).length && !(d.chips || []).length && !d.title_match &&
-      !d.min_price && !d.max_price && !d.min_cpu_cores && !d.min_gpu_cores;
+      !d.min_price && !d.max_price && !d.min_cpu_cores && !d.min_gpu_cores && !d.min_memory_gb && !d.min_storage_gb;
     if (!pv.error && noCond) {
       parts.push(h('p', { class: 'note', text: '这条规则还没有任何条件:范围内的每一次上架、降价、下架都会推送给你。' }));
     }
@@ -487,7 +490,10 @@ export function mount(view) {
     }
   }
 
-  load({ keepSel: false });
+  // 从提醒页点「高级编辑」进来时带着 sel,直接选中那一条。
+  const want = Number(params.get('sel'));
+  if (params.has('sel') && Number.isInteger(want) && want >= 0) sel = want;
+  load({ keepSel: params.has('sel') });
   return () => {
     stopped = true;
     closePop?.();

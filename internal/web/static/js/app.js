@@ -2,19 +2,24 @@
 // 可返回一个清理函数(停掉定时器、中止请求),切页时调用。
 import { api, h, emptyState } from './lib.js';
 import * as overviewPage from './overview.js';
-import * as catalogPage from './catalog.js';
+import * as pricesPage from './prices.js';
+import * as alertsPage from './alerts.js';
 import * as historyPage from './history.js';
 import * as rulesPage from './rules.js';
 import * as logsPage from './logs.js';
 
 const pages = {
-  overview: overviewPage,
-  catalog: catalogPage,
+  prices: pricesPage,
+  alerts: alertsPage,
   history: historyPage,
-  rules: rulesPage,
+  overview: overviewPage,
   logs: logsPage,
+  rules: rulesPage,
 };
-const defaultRoute = 'overview';
+const defaultRoute = 'prices';
+// 旧链接(货架页)仍然落得到地方;高级编辑不在侧栏里,高亮它的入口「提醒」。
+const aliases = { catalog: 'prices' };
+const navOf = { rules: 'alerts' };
 
 const view = document.getElementById('view');
 let cleanup = null;
@@ -22,7 +27,8 @@ let meta = null;
 
 function parseHash() {
   const raw = location.hash.replace(/^#\/?/, '');
-  const [name, query = ''] = raw.split('?');
+  const [rawName, query = ''] = raw.split('?');
+  const name = aliases[rawName] || rawName;
   return { name: pages[name] ? name : defaultRoute, params: new URLSearchParams(query) };
 }
 
@@ -45,7 +51,7 @@ async function render() {
     cleanup = null;
   }
   for (const a of document.querySelectorAll('.nav a')) {
-    if (a.dataset.route === name) a.setAttribute('aria-current', 'page');
+    if (a.dataset.route === (navOf[name] || name)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
   view.replaceChildren();

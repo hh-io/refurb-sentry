@@ -146,6 +146,8 @@ type metaResponse struct {
 	HistoryEnabled bool     `json:"history_enabled"`
 	HistoryPath    string   `json:"history_path"`
 	Auth           bool     `json:"auth"`
+	// Events 是会推送的事件类型(notify.events),提醒页据此写明「上架、降价时通知」。
+	Events []string `json:"events"`
 }
 
 func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +159,7 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		Version: s.version, Regions: s.cfg.Regions, Categories: s.cfg.Categories,
 		ArchiveOnly:    nonNil(archived),
 		HistoryEnabled: s.cfg.History.IsEnabled(), HistoryPath: s.cfg.History.Path,
-		Auth: s.token != "",
+		Auth: s.token != "", Events: nonNil(s.cfg.Notify.Events),
 	})
 }
 

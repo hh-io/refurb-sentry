@@ -57,8 +57,17 @@ func (s SPU) Label() string {
 			return m.label
 		}
 	}
+	// 手表的机型 slug 带代数(watchseries11、watchultra3),逐代登记会永远慢一拍,按模式拼出来。
+	if m := watchRE.FindStringSubmatch(s.Model); m != nil {
+		return strings.TrimSpace("Apple Watch " + watchLines[m[1]] + " " + m[2])
+	}
 	return s.Model
 }
+
+var (
+	watchRE    = regexp.MustCompile(`^watch(series|ultra|se)(\d*)$`)
+	watchLines = map[string]string{"series": "Series", "ultra": "Ultra", "se": "SE"}
+)
 
 // Rank 是机型在货架上的次序,未知机型都排在已知机型之后。
 func (s SPU) Rank() int {

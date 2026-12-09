@@ -86,8 +86,19 @@ func TestSPU(t *testing.T) {
 	if mini.ID() != "CN/mac/macmini" {
 		t.Errorf("没有尺寸的机型 ID = %q", mini.ID())
 	}
-	unknown := SPU{Region: "CN", Category: "watch", Model: "watchultra3"}
-	if unknown.Label() != "watchultra3" || unknown.Rank() <= pro.Rank() {
+	unknown := SPU{Region: "CN", Category: "ipad", Model: "ipadpro"}
+	if unknown.Label() != "ipadpro" || unknown.Rank() <= pro.Rank() {
 		t.Errorf("表里没有的机型应原样显示并排在已知机型之后,得到 %q rank=%d", unknown.Label(), unknown.Rank())
+	}
+}
+
+func TestWatchLabels(t *testing.T) {
+	for slug, want := range map[string]string{
+		"watchseries11": "Apple Watch Series 11", "watchultra3": "Apple Watch Ultra 3",
+		"watchse3": "Apple Watch SE 3", "watchse": "Apple Watch SE", "watchfoo": "watchfoo",
+	} {
+		if got := (SPU{Model: slug}).Label(); got != want {
+			t.Errorf("Label(%q) = %q,期望 %q", slug, got, want)
+		}
 	}
 }

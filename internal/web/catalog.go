@@ -106,7 +106,22 @@ const trendDays = 90
 
 type catalogResponse struct {
 	HistoryEnabled bool         `json:"history_enabled"`
+	Keys           dimKeys      `json:"keys"`
 	SPUs           []catalogSPU `json:"spus"`
+}
+
+// dimKeys 是价格页的提醒条件要用到的维度键名。由接口给出而不是写死在前端:
+// 键名是上游页面的原样拼写,只在 Go 里登记一处,改了不必再去 JS 里找第二份。
+type dimKeys struct {
+	Model   string `json:"model"`
+	Size    string `json:"size"`
+	Memory  string `json:"memory"`
+	Storage string `json:"storage"`
+}
+
+var catalogKeys = dimKeys{
+	Model: catalog.ModelDimension, Size: catalog.SizeDimension,
+	Memory: apple.MemoryDimension, Storage: apple.CapacityDimension,
 }
 
 // handleCatalog 返回按 SPU、SKU 归好类的货架:当前在架的取自运行快照,
@@ -124,6 +139,7 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, catalogResponse{
 		HistoryEnabled: s.cfg.History.IsEnabled(),
+		Keys:           catalogKeys,
 		SPUs:           withTrends(buildCatalogSPUs(snap, groups), groups, time.Now()),
 	})
 }

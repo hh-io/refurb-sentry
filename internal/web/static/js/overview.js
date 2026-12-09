@@ -1,4 +1,4 @@
-// 概览:在架数、自上次日报以来的变动、规则命中、各抓取范围的健康状况与最近变动。
+// 运行状态:在架数、自上次日报以来的变动、规则命中、各抓取范围的健康状况与最近变动。
 // 数字口径与日报一致,两者本来就是同一件事的两种看法:日报推到手机,这里随时看。
 import { api, h, emptyState, fmtPrice, fmtAmount, fmtClock, fmtDate, fmtCount, fmtDuration, toDate } from './lib.js';
 
@@ -20,7 +20,7 @@ export function mount(view) {
   const events = h('div', { class: 'card events' });
   const scopes = h('div', { class: 'card scopes' });
   view.append(
-    h('header', { class: 'page-head' }, h('div', null, h('h1', { text: '概览' }), sub), right),
+    h('header', { class: 'page-head' }, h('div', null, h('h1', { text: '运行状态' }), sub), right),
     kpis,
     h('section', { class: 'ov' }, events, scopes),
   );
