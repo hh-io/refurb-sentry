@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -253,5 +254,40 @@ func TestWriteConfigFileKeepsSymlinkAndMode(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 2 {
 		t.Fatalf("不该留下临时文件: %v", entries)
+	}
+}
+
+// normRule 漏拷一个字段,只改了那个字段的手工编辑就不会被报成 drift:
+// 页面不提示「文件与生效中的规则不一致」,用户以为改动已生效。逐个导出字段填上非零值,
+// 任何一个在 normRule 之后丢了都会红。
+func TestNormRuleKeepsEveryField(t *testing.T) {
+	var r filter.Rule
+	v := reflect.ValueOf(&r).Elem()
+	for i := range v.NumField() {
+		f := v.Field(i)
+		if !v.Type().Field(i).IsExported() {
+			continue
+		}
+		switch f.Kind() {
+		case reflect.String:
+			f.SetString("x")
+		case reflect.Int:
+			f.SetInt(1)
+		case reflect.Float64:
+			f.SetFloat(1)
+		case reflect.Slice:
+			f.Set(reflect.ValueOf([]string{"x"}))
+		case reflect.Map:
+			f.Set(reflect.ValueOf(map[string][]string{"k": {"v"}}))
+		default:
+			t.Fatalf("字段 %s 的类型 %s 没有在测试里处理", v.Type().Field(i).Name, f.Kind())
+		}
+	}
+	got := reflect.ValueOf(normRule(r))
+	for i := range v.NumField() {
+		name := v.Type().Field(i).Name
+		if v.Type().Field(i).IsExported() && got.Field(i).IsZero() {
+			t.Errorf("normRule 丢掉了字段 %s,只改它的手工编辑不会被报成 drift", name)
+		}
 	}
 }
