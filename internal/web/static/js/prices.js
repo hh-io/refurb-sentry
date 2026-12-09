@@ -82,6 +82,7 @@ export function mount(view, { meta, params, setParams }) {
     name: '',
     edit: params.has('edit') ? Number(params.get('edit')) : null,
     notes: [],
+    editRule: '',
     open: false,
     expand: false,
   };
@@ -127,7 +128,8 @@ export function mount(view, { meta, params, setParams }) {
     try {
       [data, rules] = await Promise.all([api('/api/catalog'), api('/api/rules')]);
     } catch (err) {
-      if (!data) view.replaceChildren(emptyState('读取价格失败', err.message));
+      // 错误态只写进主区:整页换掉的话,定时重试成功后渲染进的是已经脱离页面的节点。
+      if (!data) bodyEl.replaceChildren(h('div', { class: 'card' }, emptyState('读取价格失败', err.message)));
       return;
     } finally {
       if (!stopped) timer = setTimeout(load, REFRESH_MS);
@@ -138,8 +140,10 @@ export function mount(view, { meta, params, setParams }) {
     models = buildModels(data.spus);
     const first = !model;
     if (first && st.edit !== null) openEdit(st.edit);
+    const left = st.edit !== null && !checkEdit();
     setModel(models.find((m) => m.key === st.model) || models.find((m) => m.inStock > 0) || models[0] || null);
-    renderAll(first);
+    // 退出了编辑就连筛选条件与提醒条一起重建,否则页面上还留着那条规则的条件。
+    renderAll(first || left);
   }
 
   // openEdit 把一条已有规则读进筛选条件。读不了的规则不该走到这里(提醒页会改链到高级编辑),
@@ -161,6 +165,21 @@ export function mount(view, { meta, params, setParams }) {
     st.conds = parsed.conds;
     st.notes = parsed.notes;
     st.name = r.rule.name;
+    st.editRule = JSON.stringify(r.rule);
+  }
+
+  // checkEdit 在每次读到规则后核对正在编辑的那条还在原位。服务端改写规则只校验整份文件的 hash,
+  // 不核对下标指向的是不是原来那条:别处删了前面的规则后,拿新 hash 按旧下标保存会改写到别的规则上。
+  // 机型不在货架里时同样退出:否则页面会回退到别的机型,保存就把规则改成了那个机型。
+  function checkEdit() {
+    const r = rules.rules[st.edit];
+    let why = '';
+    if (!r || JSON.stringify(r.rule) !== st.editRule) why = '要编辑的规则在别处被改过或删除了,已退出编辑,请到提醒页重新打开';
+    else if (!models.some((m) => m.key === st.model)) why = '这条规则限定的机型现在不在货架上(没有在架,也没有档案记录),请到高级编辑里修改';
+    if (!why) return true;
+    toast(why, { bad: true });
+    resetConds();
+    return false;
   }
 
   function resetConds() {
@@ -168,6 +187,7 @@ export function mount(view, { meta, params, setParams }) {
     st.name = '';
     st.edit = null;
     st.notes = [];
+    st.editRule = '';
     st.open = false;
     st.expand = false;
     pv = null;
@@ -330,6 +350,28 @@ export function mount(view, { meta, params, setParams }) {
         opts.map((n) => h('option', { value: String(n), selected: n === cur, text: `≥ ${n} 核` }))));
   }
 
+  // colorNames 给每个外观取值配一个中文名:同一取值的各件里取标题末段出现最多的那个,并先排除纳米纹理款。
+  // 纳米纹理的深空黑色被上游标成了 silver,只看第一件的话 silver 可能被叫成「深空黑色」,
+  // 用户点的名字与写进规则的取值就对不上了。
+  function colorNames() {
+    const tally = new Map();
+    for (const x of skus) {
+      const v = x.dims[K.color];
+      if (!v) continue;
+      if (!tally.has(v)) tally.set(v, new Map());
+      const name = colorName(x);
+      const t = tally.get(v);
+      const prev = t.get(name) || [0, 0];
+      t.set(name, x.nano ? [prev[0], prev[1] + 1] : [prev[0] + 1, prev[1]]);
+    }
+    const out = new Map();
+    for (const [v, t] of tally) {
+      const best = [...t.entries()].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0];
+      out.set(v, best ? best[0] : fmtCap(v));
+    }
+    return out;
+  }
+
   function renderConds() {
     const why = blocked();
     if (why) {
@@ -387,13 +429,12 @@ export function mount(view, { meta, params, setParams }) {
       const picked = Object.values(c.dims).some((v) => v.length);
       // 手表、显示器这类没有芯片与容量的机型,这些维度就是全部条件,直接展开。
       const plain = !seenChips.length && !mems.length;
-      const sample = new Map();
-      for (const x of skus) if (x.dims[K.color] && !sample.has(x.dims[K.color])) sample.set(x.dims[K.color], x);
+      const names = colorNames();
       rows.push(h('details', { class: 'pf-more', open: plain || picked },
         h('summary', { text: plain ? '规格' : `更多条件(${facets.map((f) => f.legend).join('、')})` }),
         facets.map((f) => frow(f.legend, f.values.map((v) => {
-          const isColor = f.key === K.color && sample.has(v);
-          return pill(isColor ? colorName(sample.get(v)) : fmtCap(v), (c.dims[f.key] || []).includes(v), () => change((x) => {
+          const isColor = f.key === K.color && names.has(v);
+          return pill(isColor ? names.get(v) : fmtCap(v), (c.dims[f.key] || []).includes(v), () => change((x) => {
             x.dims[f.key] = x.dims[f.key] || [];
             toggle(x.dims[f.key], v);
           }), {
@@ -493,13 +534,15 @@ export function mount(view, { meta, params, setParams }) {
   }
 
   function matrixCard(g, hits) {
+    // 上游给不给内存、存储维度在同一分类里都不一致:缺的配置单独成「未知」一行 / 一列,
+    // 不能因为对不上任何格子就从矩阵里消失。
     const mems = uniq(g.skus.map((x) => x.memory)).sort(byGB);
     const stos = uniq(g.skus.map((x) => x.storage)).sort(byGB);
-    if (!mems.length) mems.push('');
-    if (!stos.length) stos.push('');
-    const cells = [h('div', { class: 'mx-h', text: '内存' }), stos.map((v) => h('div', { class: 'mx-h', text: fmtCap(v) || '—' }))];
+    if (g.skus.some((x) => !x.memory)) mems.push('');
+    if (g.skus.some((x) => !x.storage)) stos.push('');
+    const cells = [h('div', { class: 'mx-h', text: '内存' }), stos.map((v) => h('div', { class: 'mx-h', text: fmtCap(v) || '未知' }))];
     for (const mem of mems) {
-      cells.push(h('div', { class: 'mx-m num', text: fmtCap(mem) || '—' }));
+      cells.push(h('div', { class: 'mx-m num', text: fmtCap(mem) || '未知' }));
       for (const sto of stos) {
         const xs = g.skus.filter((x) => x.memory === mem && x.storage === sto);
         if (!xs.length) {
@@ -530,14 +573,16 @@ export function mount(view, { meta, params, setParams }) {
   }
 
   // 有外观维度的配置按「除外观以外全部相同」合并成一行;没有外观维度的(手表、Mac mini 的网口……)
-  // 区别只写在标题里,不能合并,每个配置单独一行并显示标题。
+  // 区别只写在标题里,不能合并,每个配置单独一行并显示标题。合并键里也带上去掉外观名的标题:
+  // 只写在标题里的差别(网口、支架)即使维度全同也不能并成一行。标题里夹着不可见字符,先去掉。
   function listRows(g) {
     const rows = new Map();
     for (const sku of g.skus) {
       let key = sku.key;
       if (sku.dims[K.color]) {
         const rest = Object.entries(sku.dims).filter(([k]) => k !== K.color).sort().map(([k, v]) => `${k}=${v}`).join('&');
-        key = `${rest}|${sku.nano}`;
+        const title = (sku.title || '').replace(/\p{Cf}/gu, '').replace(/\s[-–—]\s[^-–—]+$/, '');
+        key = `${rest}|${sku.nano}|${title}`;
       }
       if (!rows.has(key)) rows.set(key, { key: `r:${g.key}|${key}`, skus: [] });
       rows.get(key).skus.push(sku);
@@ -627,7 +672,7 @@ export function mount(view, { meta, params, setParams }) {
   function detail(sel) {
     const xs = [...sel.skus].sort((a, b) => b.items.length - a.items.length || a.price - b.price);
     const live = xs.filter((x) => x.items.length);
-    const best = (live.length ? live : xs)[0];
+    const best = (live.length ? live : xs).reduce((a, b) => (b.price < a.price ? b : a));
     const lo = Math.min(...xs.map((x) => x.low || x.price));
     const hi = Math.max(...xs.map((x) => x.high || x.price));
     const ruleNames = uniq(xs.flatMap((x) => x.rules));
@@ -801,14 +846,17 @@ export function mount(view, { meta, params, setParams }) {
     ? { op: 'replace', index: st.edit, rule: buildRule(), hash: rules.hash }
     : { op: 'append', index: 0, rule: buildRule(), hash: rules.hash });
 
+  // seq 只认最后一次请求的结果:慢的旧响应后到时,不能把页面改回旧条件的结论。
+  let seq = 0;
   const refresh = debounce(async () => {
     if (stopped || !model || blocked()) return;
+    const mine = ++seq;
     const key = model.key;
     const rule = buildRule();
     const reqs = [api('/api/rules/preview', { method: 'POST', body: { rule } }).catch((err) => ({ error: err.message }))];
     if (!readOnly()) reqs.push(api('/api/rules/diff', { method: 'POST', body: request() }).catch((err) => ({ error: err.message })));
     const [p, d] = await Promise.all(reqs);
-    if (stopped || !model || model.key !== key) return;
+    if (stopped || !model || model.key !== key || mine !== seq) return;
     pv = p;
     diff = d || null;
     renderBody();

@@ -2,7 +2,7 @@
 //
 // 编辑器的取值候选来自当前在售商品(与 -list-dims 同源),右侧实时算出「逐条加上条件后还剩几件」。
 // 规则写错的表现是永远静默不命中,这里的每个设计都在把「静默」变成看得见的数字。
-import { api, h, icon, emptyState, toast, debounce, popover, fmtPrice, fmtCount } from './lib.js';
+import { api, h, icon, emptyState, toast, debounce, popover, fmtPrice, fmtCount, navCount } from './lib.js';
 
 const cap = (v) => (v ? v.replace(/(\d)(gb|tb)$/i, (_, d, u) => d + u.toUpperCase()) : '');
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -78,6 +78,7 @@ export function mount(view, { params }) {
       view.replaceChildren(emptyState('读取规则失败', err.message));
       return;
     }
+    navCount(data.rules.length);
     if (!keepSel || (sel !== NEW && sel >= data.rules.length)) sel = data.rules.length ? 0 : NEW;
     renderAll();
   }

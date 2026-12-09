@@ -10,10 +10,6 @@ export function useKeys(keys) {
   Object.assign(K, keys);
 }
 
-// 下拉框的候选容量。只列已出现过的取值不够:用户想要的档位可能从没上架过。
-const MEMORY_LADDER = [8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192, 256, 512];
-const STORAGE_LADDER = [256, 512, 1024, 2048, 4096, 8192, 16384];
-
 export const fmtCap = (v) => (v ? v.replace(/(\d)(gb|tb)$/i, (_, d, u) => d + u.toUpperCase()) : '');
 export const fmtSize = (v) => (v ? v.replace(/^(\d+(?:\.\d+)?)inch$/i, '$1 英寸') : '');
 
@@ -26,13 +22,6 @@ export function gbOf(v) {
 
 export function fmtGB(gb) {
   return gb >= 1024 && gb % 1024 === 0 ? `${gb / 1024}TB` : `${gb}GB`;
-}
-
-// capacityOptions 合并已出现过的取值与常见档位,从小到大。
-export function capacityOptions(kind, seen) {
-  const set = new Set(kind === 'memory' ? MEMORY_LADDER : STORAGE_LADDER);
-  for (const v of seen) if (v > 0) set.add(v);
-  return [...set].sort((a, b) => a - b);
 }
 
 // 机型分组:Mac 按形态归类,其余按分类。没登记的 Mac 机型落进「其他 Mac」,不会消失。

@@ -23,6 +23,13 @@ function condKey(rule) {
   return JSON.stringify(norm(rest));
 }
 
+function inTab(c, tab) {
+  if (tab === 'hit') return c.hit;
+  if (tab === 'warn') return c.warn.length > 0;
+  if (tab === 'idle') return !c.hit && !c.warn.length;
+  return true;
+}
+
 export function mount(view, { meta }) {
   let rules = null;
   let catalog = null;
@@ -98,14 +105,18 @@ export function mount(view, { meta }) {
       if (values.length) warn.push(`取值没出现过:${values.join('、')}`);
       if (chips.length) info.push(`芯片还没上架过:${chips.join('、')}`);
       const twins = byCond.get(condKey(r.rule)).filter((j) => j !== i);
-      if (twins.length) warn.push(`与「${twins.map((j) => rules.rules[j].rule.name || `规则 ${j + 1}`).join('」「')}」条件相同,只差标题正则,可以考虑合并`);
+      const nameOf = (j) => rules.rules[j].rule.name || `规则 ${j + 1}`;
+      const same = twins.filter((j) => (rules.rules[j].rule.title_match || '') === (r.rule.title_match || ''));
+      const near = twins.filter((j) => !same.includes(j));
+      if (same.length) warn.push(`与「${same.map(nameOf).join('」「')}」完全相同,是重复的规则`);
+      if (near.length) warn.push(`与「${near.map(nameOf).join('」「')}」条件相同,只差标题正则,可以考虑合并`);
       for (const d of r.rule.dimensions || []) {
         if (d.key === K.memory || d.key === K.storage) {
           info.push(`${d.key === K.memory ? '内存' : '存储'}是逐个列出的取值,以后出的更高档位不会命中;想要「及以上」请改用下限`);
         }
       }
-      const kind = r.hits > 0 ? 'hit' : warn.length ? 'warn' : 'idle';
-      return { warn, info, kind };
+      // 分组可以重叠:有命中但写错了某个取值的规则,既算「有在架命中」也算「需要留意」。
+      return { warn, info, hit: r.hits > 0 };
     });
   }
 
@@ -125,12 +136,12 @@ export function mount(view, { meta }) {
     }
 
     const checks = checkup();
-    const count = (k) => (k === 'all' ? checks.length : checks.filter((c) => c.kind === k).length);
+    const count = (k) => checks.filter((c) => inTab(c, k)).length;
     const hitsTotal = rules.rules.reduce((s, r) => s + r.hits, 0);
     kpiEl.replaceChildren(
       kpi('提醒', String(rules.rules.length), ''),
       kpi('有在架命中', String(count('hit')), `共 ${hitsTotal} 件在架`, 'good'),
-      kpi('需要留意', String(count('warn')), '取值没出现过,或几条只差标题正则', count('warn') ? 'warn' : ''),
+      kpi('需要留意', String(count('warn')), '取值没出现过,或规则重复', count('warn') ? 'warn' : ''),
       kpi('等待上架', String(count('idle')), '条件正常,只是现在没货'));
     tabsEl.replaceChildren(...TABS.map(([k, label]) => h('button', {
       class: 'pill', type: 'button', 'aria-pressed': String(tab === k), onclick: () => { tab = k; render(); },
@@ -140,7 +151,7 @@ export function mount(view, { meta }) {
     const rows = [h('div', { class: 'rrow rhead' },
       h('span'), h('span', { text: '名称' }), h('span', { text: '条件' }), h('span', { text: '在架命中' }), h('span', { text: '体检' }), h('span', { class: 'r', text: '操作' }))];
     rules.rules.forEach((r, i) => {
-      if (tab !== 'all' && checks[i].kind !== tab) return;
+      if (!inTab(checks[i], tab)) return;
       rows.push(row(r, i, checks[i], hp));
       if (open === i) rows.push(expanded(r, i));
     });
