@@ -95,9 +95,11 @@ homebrew_casks:
       post:
         # 这个二进制没有 Apple 签名与公证,cask 安装时会打上 quarantine,
         # 不摘掉的话第一次运行就被 Gatekeeper 拦下。caveats 里对用户如实写明了。
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/refurb-sentry"]
+        # 用 install_steps(Homebrew 的声明式步骤 DSL)而不是 install:后者写任意 Ruby,
+        # GoReleaser v2.19 起已弃用,哪天被移除时这一步会悄悄消失,而不会让发布失败。
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/refurb-sentry"]
           end
 
     caveats: |
