@@ -579,7 +579,7 @@ groups with no match at all are collapsed and can be expanded.
 - "保存为提醒" in the alert bar appends the rule to the end of `rules:`; click "写入内容" to review the exact text first. **It takes effect from the next round, no restart needed**,
   and items already on sale are never announced as new listings because of a new rule. Only listings and price drops are pushed by default, see `notify.events`.
 - **The Alerts page** shows one row per rule: conditions, current in-stock hits and a check-up; expand a row to list the configurations it hits. The check-up flags values written
-  in the rule that never appear among items on sale (not released yet, or a misspelt key or value), rules that differ only by title regex (candidates for merging),
+  in the rule that never appear among items on sale (not released yet, or a misspelt key or value), rules that are identical or differ only by title regex (candidates for merging),
   and memory or storage listed value by value (higher tiers that appear later won't match).
   Rules expressible with the conditions above open back on the Prices page via "编辑"; when the original rule lists memory or storage values one by one,
   they are converted to "the smallest tier and above" with a note in the alert bar (this loosens the rule). Rules using a title regex, a minimum price and the like go to "高级编辑".
