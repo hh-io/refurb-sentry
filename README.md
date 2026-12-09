@@ -548,33 +548,43 @@ Setting `REFURB_WEB_LISTEN=""` explicitly disables it. The console only starts i
 
 ### 3. Prices
 
-Models are listed by product line (Mac laptops, Mac desktops, displays, then one group per other category). Pick one to see:
+Models are listed on the left by product line (Mac laptops, Mac desktops, displays, then one group per other category), with in-stock count, starting price and how many alerts watch each. Pick one:
 
-- **Lowest in-stock price trend**: the lowest price listed on each of the last 90 days, one line per screen size; the line breaks on days with nothing in stock. It comes from the history archive and is hidden when the archive is off.
-  The source has no official list price, so the trend can only compare refurbished prices with themselves.
-- **All configurations**: grouped by chip and core counts, one row per memory / storage / year and finish, with the current price and all-time low, stock state,
-  a direct link to the store page and a link to that configuration's price history. Configurations listed before but out of stock now are included by default ("含已下架"); switch to "只看在架" for in-stock only.
+- **Configuration matrix** (default): one "memory × storage" table per chip (split by core counts and screen size). Each cell shows the lowest price and a row of swatches,
+  one per finish — squares are nano-texture, faded ones are out of stock — plus how far it sits below the highest archived price and whether an existing alert already covers it.
+  An empty cell means that combination has never appeared in the archive, so the available tiers are visible at a glance. Models without memory or storage (watches, displays) use the list.
+- **List**: one row per configuration, with its finishes merged into the row. Products without a finish dimension (watch bands, Mac mini Ethernet) differ only in the title,
+  so each gets its own row, with the part of the title shared by the whole group trimmed off.
+- **Details**: the right-hand panel shows the lowest in-stock price over the last 90 days by default (the lowest price listed each day, one line per screen size, broken on days
+  with nothing in stock; it comes from the history archive and is hidden when the archive is off). Click a cell or row to list that configuration's finishes instead:
+  price, stock state, part numbers, store link and price-history link. The source has no official list price, so the trend can only compare refurbished prices with themselves.
+- Configurations listed before but out of stock now are included by default ("含已下架"); switch to "只看在架" for in-stock only.
 - **"In stock" is not a quantity**: the data source has no stock counts, only whether a part number is listed right now.
 - Products without a model dimension are grouped under "未归类": viewable, but no alert can be set from them; the same goes for archive-only categories.
 
 ### 4. Setting Alerts
 
-The panel to the right of the price page holds the alert conditions, and it doubles as the table's filter: matching configurations are highlighted, and "只看符合条件的" hides the rest.
+The filters at the top of the Prices page **are** the alert conditions, and the alert bar pinned at the bottom always says how many configurations they hit, how many items are in stock,
+and how many are already covered by which existing alert.
 **Which configurations match and how many in-stock items are hit are computed by the rule engine itself**, including configurations seen in the archive but out of stock now —
-the configuration you want is often exactly the one that is out of stock, and here you can see whether it would trigger.
+the configuration you want is often exactly the one that is out of stock, and here you can see whether it would trigger. Non-matching configurations are dimmed;
+groups with no match at all are collapsed and can be expanded.
 
-- Conditions: screen size, chip ("any of"; chips that have never been listed yet, such as `M6 Pro`, can be typed in), minimum CPU / GPU cores,
-  minimum memory and storage, and a price cap; other dimensions (year, finish, a watch's case size and material, …) live under "更多条件". Nothing selected means no constraint.
-- Memory and storage offer common tiers besides the values seen so far (marked "未出现过"). They are written as `min_memory_gb` / `min_storage_gb`,
-  so higher tiers that appear later match too.
-- "提醒我" at the end of a row fills the conditions from that configuration: same chip, at least its core counts and capacities (this one or better).
-- "创建提醒" appends the rule to the end of `rules:`; expand the panel to review the exact text first. **It takes effect from the next round, no restart needed**,
+- Conditions: screen size, chip ("any of"; chips that have never been listed yet, such as `M6 Pro`, can be typed in), minimum memory and storage, minimum CPU / GPU cores,
+  and a price cap; other dimensions (year, finish, a watch's case size and material, …) live under "更多条件". Nothing selected means no constraint.
+  Every option shows its current in-stock count.
+- Memory and storage are written as `min_memory_gb` / `min_storage_gb`, so higher tiers that appear later match too.
+- "只看在架" only affects browsing and is never written into the rule.
+- "提醒此配置或更高" in the details panel fills the conditions from that configuration: same chip, at least its core counts and capacities (this one or better).
+- "保存为提醒" in the alert bar appends the rule to the end of `rules:`; click "写入内容" to review the exact text first. **It takes effect from the next round, no restart needed**,
   and items already on sale are never announced as new listings because of a new rule. Only listings and price drops are pushed by default, see `notify.events`.
-- **The Alerts page** turns every rule into a readable sentence with its current in-stock hit count. Rules expressible with the conditions above open back on the price page via "编辑";
-  when the original rule lists memory or storage values one by one, they are converted to "the smallest tier and above" with a note on the page (this loosens the rule).
-  Rules using a title regex, a minimum price and the like go to "高级编辑".
+- **The Alerts page** shows one row per rule: conditions, current in-stock hits and a check-up; expand a row to list the configurations it hits. The check-up flags values written
+  in the rule that never appear among items on sale (not released yet, or a misspelt key or value), rules that differ only by title regex (candidates for merging),
+  and memory or storage listed value by value (higher tiers that appear later won't match).
+  Rules expressible with the conditions above open back on the Prices page via "编辑"; when the original rule lists memory or storage values one by one,
+  they are converted to "the smallest tier and above" with a note in the alert bar (this loosens the rule). Rules using a title regex, a minimum price and the like go to "高级编辑".
 - Differences a rule cannot express (title-only differences, nano-texture, a finish mislabelled upstream — the space black nano-texture 14-inch MacBook Pro is tagged `silver`)
-  are left visible in the list; trust the configurations actually highlighted, and use a title regex in the advanced editor when you need a finer split.
+  are left visible on the page; trust the configurations actually highlighted, and use a title regex in the advanced editor when you need a finer split.
 
 ### 5. Price History
 
@@ -616,7 +626,7 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
 | systemd | Set `web.listen: 127.0.0.1:8120` and reach it through an SSH tunnel | Uncomment the `ReadWritePaths=` line in the unit and `chown refurb` the config file |
 | launchd (macOS) | Set `web.listen: 127.0.0.1:8120` | Nothing extra (the config lives in your own directory) |
 
-When the config file is not writable, alert setup on the Prices page, the Alerts page and Advanced edit all become read-only and say why.
+When the config file is not writable, the alert bar on the Prices page, the Alerts page and Advanced edit all become read-only and say why.
 
 ---
 
