@@ -31,7 +31,7 @@ services:
       # REFURB_WEB_TOKEN: ${REFURB_WEB_TOKEN:?开启控制台需要在 deploy/.env 中设置 REFURB_WEB_TOKEN}
 
     # 只映射到宿主机的回环地址:服务器上用 ssh -L 8120:127.0.0.1:8120 转到本机再打开,
-    # 或交给已有的反向代理(记得套 HTTPS)。
+    # 或交给已有的反向代理(记得套 HTTPS,并保留原始 Host,否则登录返回 403)。
     # ports:
     #   - "127.0.0.1:8120:8120"
 

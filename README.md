@@ -543,7 +543,7 @@ Setting `REFURB_WEB_LISTEN=""` explicitly disables it. The console only starts i
   On a server, use an SSH tunnel: `ssh -L 8120:127.0.0.1:8120 your-server`, then open `http://127.0.0.1:8120` locally.
 - **Remote access**: a non-loopback address (including `0.0.0.0` and `:8120`) **requires** `web.token`, otherwise the process refuses to start.
   Enter the token once in the browser and stay signed in for 30 days; scripts can send `Authorization: Bearer <token>`.
-  Generate one with `openssl rand -hex 16`. Put HTTPS in front when exposing it through a reverse proxy.
+  Generate one with `openssl rand -hex 16`. Put HTTPS in front when exposing it through a reverse proxy, and have the proxy keep the browser's original Host header (nginx: `proxy_set_header Host $host;`): the console blocks cross-site requests by checking that Origin matches Host, so a Host rewritten to the upstream address makes login and saving return 403.
 - Pages ship with a strict CSP that runs no inline script; write requests check their origin and cross-site submissions are rejected.
 
 ### 3. Prices
@@ -616,7 +616,7 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
 | systemd | Set `web.listen: 127.0.0.1:8120` and reach it through an SSH tunnel | Uncomment the `ReadWritePaths=` line in the unit and `chown refurb` the config file |
 | launchd (macOS) | Set `web.listen: 127.0.0.1:8120` | Nothing extra (the config lives in your own directory) |
 
-When the config file is not writable, the rules page becomes read-only and says why.
+When the config file is not writable, alert setup on the Prices page, the Alerts page and Advanced edit all become read-only and say why.
 
 ---
 
