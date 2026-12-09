@@ -6,3 +6,6 @@
 # 构建产物
 /refurb-sentry
 /dist/
+
+# macOS Finder 元数据
+.DS_Store
