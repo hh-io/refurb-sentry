@@ -17,8 +17,10 @@ import (
 
 	"github.com/hh-io/refurb-sentry/internal/app"
 	"github.com/hh-io/refurb-sentry/internal/apple"
+	"github.com/hh-io/refurb-sentry/internal/catalog"
 	"github.com/hh-io/refurb-sentry/internal/config"
 	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/refurb-sentry/internal/history"
 	"github.com/hh-io/refurb-sentry/internal/state"
 )
 
@@ -307,6 +309,9 @@ type previewResponse struct {
 	Items   []previewItem `json:"items"`
 	Missing []missingDim  `json:"missing"`
 	Unseen  []string      `json:"unseen"`
+	// SKUs 是命中的配置键(与货架、历史价格页同一个键),既含在架的,也含档案里出现过、
+	// 现在不在架的。价格页据此标出哪些配置符合条件,不在前端另写一套匹配。
+	SKUs []string `json:"skus"`
 }
 
 // maxPreviewItems 是预览里列出的命中商品上限。规则写得太宽时命中几百件,全列出来没有意义。
@@ -324,15 +329,19 @@ func (s *Server) handleRulePreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	snap := s.src.Snapshot()
-	writeJSON(w, preview(req.Rule, snap))
+	groups, err := s.historyGroups()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, preview(req.Rule, s.src.Snapshot(), groups))
 }
 
 // preview 算出规则当前在架能命中几件,以及逐条加上条件后各剩几件。
 // 哪一步掉到 0,就是哪个条件写错了或暂时没货——这正是规则「静默永不命中」最难查的地方。
 // 每一步都交给规则引擎本身去算,而不是在这里重写一遍匹配逻辑。
-func preview(e config.EditableRule, snap app.Snapshot) previewResponse {
-	resp := previewResponse{Funnel: []funnelStep{}, Items: []previewItem{}, Missing: []missingDim{}, Unseen: []string{}}
+func preview(e config.EditableRule, snap app.Snapshot, groups []history.Group) previewResponse {
+	resp := previewResponse{Funnel: []funnelStep{}, Items: []previewItem{}, Missing: []missingDim{}, Unseen: []string{}, SKUs: []string{}}
 	rule, err := expandRule(e)
 	if err != nil {
 		resp.Error = err.Error()
@@ -379,6 +388,8 @@ func preview(e config.EditableRule, snap app.Snapshot) previewResponse {
 		{len(rule.Chips) > 0, "芯片", func() { step.Chips = rule.Chips }},
 		{rule.MinCPUCores > 0, "CPU 核心数", func() { step.MinCPUCores = rule.MinCPUCores }},
 		{rule.MinGPUCores > 0, "GPU 核心数", func() { step.MinGPUCores = rule.MinGPUCores }},
+		{rule.MinMemoryGB > 0, "内存", func() { step.MinMemoryGB = rule.MinMemoryGB }},
+		{rule.MinStorageGB > 0, "存储", func() { step.MinStorageGB = rule.MinStorageGB }},
 		{rule.MinPrice > 0 || rule.MaxPrice > 0, "价格", func() { step.MinPrice, step.MaxPrice = rule.MinPrice, rule.MaxPrice }},
 		{rule.TitleMatch != "", "标题正则", func() { step.TitleMatch = rule.TitleMatch }},
 	} {
@@ -416,20 +427,73 @@ func preview(e config.EditableRule, snap app.Snapshot) previewResponse {
 	}
 	// 缺维度的商品会被判为不匹配。只因缺这一个维度才没命中的,要单独数出来:
 	// 16 英寸 MacBook Pro 不给内存维度就是这样静默漏掉的。
-	for _, d := range e.Dimensions {
+	for _, key := range usedDims(e) {
 		n := 0
 		for _, en := range entries {
 			p := en.Product()
-			if p.Dimensions[d.Key] == "" && set.MayMatchWithout(p, filter.ParseSpec(p.Title), d.Key) {
+			if p.Dimensions[key] == "" && set.MayMatchWithout(p, filter.ParseSpec(p.Title), key) {
 				n++
 			}
 		}
 		if n > 0 {
-			resp.Missing = append(resp.Missing, missingDim{Key: d.Key, Count: n})
+			resp.Missing = append(resp.Missing, missingDim{Key: key, Count: n})
 		}
 	}
+	resp.SKUs = matchedSKUs(set, matched, scopes, groups)
 	resp.Unseen = unseenValues(rule, catalogValues(entries))
 	return resp
+}
+
+// usedDims 是规则约束到的维度键:dimensions 里写的,加上容量下限对应的内存、存储维度。
+func usedDims(e config.EditableRule) []string {
+	var keys []string
+	seen := map[string]bool{}
+	add := func(k string) {
+		if !seen[k] {
+			seen[k] = true
+			keys = append(keys, k)
+		}
+	}
+	for _, d := range e.Dimensions {
+		add(d.Key)
+	}
+	if e.MinMemoryGB > 0 {
+		add(apple.MemoryDimension)
+	}
+	if e.MinStorageGB > 0 {
+		add(apple.CapacityDimension)
+	}
+	return keys
+}
+
+// matchedSKUs 汇总命中的配置键。档案里的配置以最近一次售卖为准去匹配,与货架页展示它的方式一致。
+func matchedSKUs(set *filter.Set, matched []state.Entry, scopes []app.ScopeInfo, groups []history.Group) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	add := func(k string) {
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	for _, en := range matched {
+		add(catalog.Identify(en.Product()).Key)
+	}
+	inScope := map[string]bool{}
+	for _, sc := range scopes {
+		inScope[sc.Key()] = true
+	}
+	for _, g := range groups {
+		latest := g.Latest()
+		if !inScope[latest.Region+"/"+latest.Category] {
+			continue
+		}
+		p := latest.Product()
+		if ok, _ := set.Match(p, filter.ParseSpec(p.Title)); ok {
+			add(g.Key)
+		}
+	}
+	return out
 }
 
 func matchesAny(list []string, v string) bool {

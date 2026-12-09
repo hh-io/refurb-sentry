@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"sort"
@@ -88,7 +89,20 @@ type catalogSPU struct {
 	Low     int64          `json:"low"`
 	Facets  []catalogFacet `json:"facets"`
 	SKUs    []catalogSKU   `json:"skus"`
+	// Trend 是逐日的最低在架价,取自历史档案;档案关闭时为空。
+	Trend []trendPoint `json:"trend"`
 }
+
+// trendPoint 是一天之内在架过的最低标价与在架过的件数。
+// 数据源没有官方原价,「价格变化」只能是翻新价自己跟自己比。
+type trendPoint struct {
+	Day   string `json:"day"`
+	Low   int64  `json:"low"`
+	Count int    `json:"count"`
+}
+
+// trendDays 是走势图回看的天数。
+const trendDays = 90
 
 type catalogResponse struct {
 	HistoryEnabled bool         `json:"history_enabled"`
@@ -103,20 +117,29 @@ func (s *Server) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	snap := s.src.Snapshot()
-	var groups []history.Group
-	if s.cfg.History.IsEnabled() {
-		sales, _, err := s.history.load()
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			writeError(w, http.StatusInternalServerError, "读取历史档案失败: "+err.Error())
-			return
-		}
-		// 与历史价格页共用 Select:两处各自分组的话,同一个配置在两页上会对不上号。
-		groups, _ = history.Select(sales, history.Filter{})
+	groups, err := s.historyGroups()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
 	}
 	writeJSON(w, catalogResponse{
 		HistoryEnabled: s.cfg.History.IsEnabled(),
-		SPUs:           buildCatalogSPUs(snap, groups),
+		SPUs:           withTrends(buildCatalogSPUs(snap, groups), groups, time.Now()),
 	})
+}
+
+// historyGroups 读出档案里按配置分好的组;档案关闭或还没有文件时返回空。
+func (s *Server) historyGroups() ([]history.Group, error) {
+	if !s.cfg.History.IsEnabled() {
+		return nil, nil
+	}
+	sales, _, err := s.history.load()
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("读取历史档案失败: %w", err)
+	}
+	// 与历史价格页共用 Select:两处各自分组的话,同一个配置在两页上会对不上号。
+	groups, _ := history.Select(sales, history.Filter{})
+	return groups, nil
 }
 
 type spuBuild struct {
@@ -355,4 +378,71 @@ func buildFacets(sc app.ScopeInfo, skus []catalogSKU) []catalogFacet {
 		out = append(out, f)
 	}
 	return out
+}
+
+// withTrends 给每个 SPU 填上逐日最低价。按天切分用进程时区(TZ),与日报同一口径。
+func withTrends(spus []catalogSPU, groups []history.Group, now time.Time) []catalogSPU {
+	type day struct {
+		low   int64
+		sales map[*history.Sale]bool
+	}
+	byID := map[string]map[string]*day{}
+	start := startOfDay(now).AddDate(0, 0, -(trendDays - 1))
+	for gi := range groups {
+		g := &groups[gi]
+		id := catalog.Identify(g.Latest().Product()).SPU.ID()
+		for si := range g.Sales {
+			sale := &g.Sales[si]
+			end := sale.DelistedAt
+			if end.IsZero() {
+				end = now
+			}
+			for pi, pp := range sale.Prices {
+				segEnd := end
+				if pi+1 < len(sale.Prices) {
+					segEnd = sale.Prices[pi+1].At
+				}
+				from := pp.At
+				if pi == 0 {
+					from = sale.ListedAt
+				}
+				if segEnd.Before(start) {
+					continue
+				}
+				if from.Before(start) {
+					from = start
+				}
+				// 逐日累计这一段价格覆盖到的每一天;下架那一刻所在的那天也算在架过。
+				for d := startOfDay(from); !d.After(segEnd) && !d.After(now); d = d.AddDate(0, 0, 1) {
+					key := d.Format("2006-01-02")
+					if byID[id] == nil {
+						byID[id] = map[string]*day{}
+					}
+					dd := byID[id][key]
+					if dd == nil {
+						dd = &day{sales: map[*history.Sale]bool{}}
+						byID[id][key] = dd
+					}
+					if dd.low == 0 || pp.Cents < dd.low {
+						dd.low = pp.Cents
+					}
+					dd.sales[sale] = true
+				}
+			}
+		}
+	}
+	for i := range spus {
+		days := byID[spus[i].ID]
+		spus[i].Trend = make([]trendPoint, 0, len(days))
+		for k, d := range days {
+			spus[i].Trend = append(spus[i].Trend, trendPoint{Day: k, Low: d.low, Count: len(d.sales)})
+		}
+		sort.Slice(spus[i].Trend, func(a, b int) bool { return spus[i].Trend[a].Day < spus[i].Trend[b].Day })
+	}
+	return spus
+}
+
+func startOfDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
 }
