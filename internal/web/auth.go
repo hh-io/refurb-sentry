@@ -24,6 +24,11 @@ const (
 //
 // CSP 不放行任何内联脚本与内联样式:页面上最主要的内容是上游商品标题,
 // 那是本项目唯一不受控的文本,前端一律用 textContent 写入,CSP 是第二道闸。
+//
+// Referrer-Policy 用 same-origin 而不是 no-referrer:后者会让浏览器在提交表单(POST 导航)时
+// 把 Origin 发成字面的 "null",sameOrigin 因此拒绝登录与退出——口令模式下整个控制台都进不去。
+// same-origin 照样不向 Apple 官网等外站发送 Referer。fetch 发起的写请求不受这条影响,
+// 只有登录、退出这两个表单会踩到。
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -31,7 +36,7 @@ func securityHeaders(next http.Handler) http.Handler {
 			"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
 				"connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Referrer-Policy", "same-origin")
 		next.ServeHTTP(w, r)
 	})
 }

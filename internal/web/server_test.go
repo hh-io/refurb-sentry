@@ -157,6 +157,11 @@ func TestSecurityHeaders(t *testing.T) {
 	if !strings.Contains(csp, "script-src 'self'") || strings.Contains(csp, "unsafe-inline") {
 		t.Errorf("CSP 必须禁止内联脚本: %q", csp)
 	}
+	// no-referrer 会让浏览器提交登录表单时发出 Origin: null,被同源检查拒掉;
+	// httptest 不模拟浏览器的这一行为,只能直接守住响应头。
+	if got := rec.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Errorf("Referrer-Policy = %q,应为 same-origin", got)
+	}
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "/js/app.js") {
 		t.Errorf("首页没有正常返回: %d", rec.Code)
 	}
