@@ -207,11 +207,13 @@ rules:
     categories: [mac]
     dimensions:
       refurbClearModel: [macbookpro]
-      tsMemorySize: [24gb, 32gb, 36gb, 48gb, 64gb, 128gb]
-      dimensionCapacity: [1tb, 2tb, 4tb, 8tb]
     # 芯片与核心数只能从标题解析,是全项目最易受上游文案调整影响的条件。
     chips: [M4 Pro, M4 Max, M5 Pro, M5 Max]
     min_cpu_cores: 12
+    # 容量下限(GB,1TB 计 1024)。比在 dimensions 里枚举 tsMemorySize 的取值更稳:
+    # 写规则时还没出现过的新档位也能命中。
+    min_memory_gb: 24
+    min_storage_gb: 1024
     max_price: 20000
 
   - name: Mac mini 捡漏

@@ -268,10 +268,10 @@ rules:
     categories: [mac]
     dimensions:
       refurbClearModel: [macbookpro]
-      tsMemorySize: [24gb, 36gb, 48gb]
-      dimensionCapacity: [1tb, 2tb]
     chips: [M4 Pro, M4 Max, M5 Pro, M5 Max]
     min_cpu_cores: 12
+    min_memory_gb: 24
+    min_storage_gb: 1024
     max_price: 20000
 
   - name: Mac mini 入门性价比
@@ -293,6 +293,8 @@ rules:
 | `chips` | list | 芯片型号（如 `M4 Pro`），从标题中智能解析 |
 | `min_cpu_cores` | int | 最低 CPU 核心数，从标题中智能解析 |
 | `min_gpu_cores` | int | 最低 GPU 核心数，从标题中智能解析 |
+| `min_memory_gb` | int | 最低内存（GB，对应 `tsMemorySize`）。比在 `dimensions` 里枚举取值更稳：写规则时还没出现的新档位也能命中 |
+| `min_storage_gb` | int | 最低存储容量（GB，对应 `dimensionCapacity`），1TB 按 1024 计 |
 | `title_match` | regex | 正则匹配**归一化后**的标题（自动兼容各类连字符与空格） |
 | `min_price` | number | 价格下限（含），`0` 表示不限 |
 | `max_price` | number | 价格上限（含），`0` 表示不限 |
@@ -344,7 +346,7 @@ http:
   fill_missing_memory: true
 ```
 
-默认关闭，因为它打破了「一分类一请求」的设计。只有当你的规则按内存过滤时才值得开。
+默认关闭，因为它打破了「一分类一请求」的设计。只有当你的规则按内存过滤（`tsMemorySize` 或 `min_memory_gb`）时才值得开。
 
 - **判据与语言无关**：详情页概述栏里恰好两个带容量单位的条目（内存与存储），
   用列表页已知的 `dimensionCapacity` 作锚点排除掉存储，剩下唯一一条就是内存。

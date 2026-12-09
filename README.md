@@ -268,10 +268,10 @@ rules:
     categories: [mac]
     dimensions:
       refurbClearModel: [macbookpro]
-      tsMemorySize: [24gb, 36gb, 48gb]
-      dimensionCapacity: [1tb, 2tb]
     chips: [M4 Pro, M4 Max, M5 Pro, M5 Max]
     min_cpu_cores: 12
+    min_memory_gb: 24
+    min_storage_gb: 1024
     max_price: 2500
 
   - name: Budget Mac mini
@@ -293,6 +293,8 @@ rules:
 | `chips` | list | Chip models (e.g. `M4 Pro`), parsed from product titles |
 | `min_cpu_cores` | int | Minimum CPU core count, parsed from titles |
 | `min_gpu_cores` | int | Minimum GPU core count, parsed from titles |
+| `min_memory_gb` | int | Minimum memory in GB (`tsMemorySize`). Unlike listing values in `dimensions`, it also catches tiers that did not exist when you wrote the rule |
+| `min_storage_gb` | int | Minimum storage in GB (`dimensionCapacity`), 1TB counts as 1024 |
 | `title_match` | regex | Regular expression matched against **normalised** title text |
 | `min_price` | number | Lower price limit (inclusive); `0` means no limit |
 | `max_price` | number | Upper price limit (inclusive); `0` means no limit |
@@ -355,7 +357,7 @@ http:
 ```
 
 Off by default, since it breaks the one-request-per-category design. Turn it on only
-when your rules filter by memory.
+when your rules filter by memory (`tsMemorySize` or `min_memory_gb`).
 
 - **The heuristic is language-independent.** The detail page overview lists exactly two
   entries carrying a capacity unit (memory and storage). The storage value is already

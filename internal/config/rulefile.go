@@ -31,16 +31,18 @@ type DimensionValues struct {
 // EditableRule 是规则在网页上的编辑形态。字段与 filter.Rule 一一对应,
 // 值是配置文件里的原文(未展开 ${VAR}):写回时原样写回,引用不会被烤成明文。
 type EditableRule struct {
-	Name        string            `json:"name"`
-	Regions     []string          `json:"regions"`
-	Categories  []string          `json:"categories"`
-	Dimensions  []DimensionValues `json:"dimensions"`
-	Chips       []string          `json:"chips"`
-	MinCPUCores int               `json:"min_cpu_cores"`
-	MinGPUCores int               `json:"min_gpu_cores"`
-	TitleMatch  string            `json:"title_match"`
-	MinPrice    float64           `json:"min_price"`
-	MaxPrice    float64           `json:"max_price"`
+	Name         string            `json:"name"`
+	Regions      []string          `json:"regions"`
+	Categories   []string          `json:"categories"`
+	Dimensions   []DimensionValues `json:"dimensions"`
+	Chips        []string          `json:"chips"`
+	MinCPUCores  int               `json:"min_cpu_cores"`
+	MinGPUCores  int               `json:"min_gpu_cores"`
+	MinMemoryGB  int               `json:"min_memory_gb"`
+	MinStorageGB int               `json:"min_storage_gb"`
+	TitleMatch   string            `json:"title_match"`
+	MinPrice     float64           `json:"min_price"`
+	MaxPrice     float64           `json:"max_price"`
 }
 
 // Rule 转成规则引擎的形态。
@@ -48,6 +50,7 @@ func (e EditableRule) Rule() filter.Rule {
 	r := filter.Rule{
 		Name: e.Name, Regions: e.Regions, Categories: e.Categories, Chips: e.Chips,
 		MinCPUCores: e.MinCPUCores, MinGPUCores: e.MinGPUCores,
+		MinMemoryGB: e.MinMemoryGB, MinStorageGB: e.MinStorageGB,
 		TitleMatch: e.TitleMatch, MinPrice: e.MinPrice, MaxPrice: e.MaxPrice,
 	}
 	if len(e.Dimensions) > 0 {
@@ -87,8 +90,8 @@ func (e EditableRule) Normalize() (EditableRule, error) {
 		dims = append(dims, d)
 	}
 	e.Dimensions = dims
-	if e.MinCPUCores < 0 || e.MinGPUCores < 0 {
-		return e, errors.New("核心数下限不能为负")
+	if e.MinCPUCores < 0 || e.MinGPUCores < 0 || e.MinMemoryGB < 0 || e.MinStorageGB < 0 {
+		return e, errors.New("核心数与容量下限不能为负")
 	}
 	for _, s := range append(append([]string{e.Name, e.TitleMatch}, e.Chips...), flatDims(e.Dimensions)...) {
 		if strings.ContainsAny(s, "\n\r") {
@@ -143,7 +146,8 @@ type RuleFile struct {
 
 var ruleKeys = map[string]bool{
 	"name": true, "regions": true, "categories": true, "dimensions": true, "chips": true,
-	"min_cpu_cores": true, "min_gpu_cores": true, "title_match": true, "min_price": true, "max_price": true,
+	"min_cpu_cores": true, "min_gpu_cores": true, "min_memory_gb": true, "min_storage_gb": true,
+	"title_match": true, "min_price": true, "max_price": true,
 }
 
 // ParseRuleFile 解析配置内容,定位 rules 段。
@@ -230,6 +234,7 @@ func decodeRule(item *yaml.Node) (EditableRule, error) {
 	out = EditableRule{
 		Name: r.Name, Regions: r.Regions, Categories: r.Categories, Chips: r.Chips,
 		MinCPUCores: r.MinCPUCores, MinGPUCores: r.MinGPUCores,
+		MinMemoryGB: r.MinMemoryGB, MinStorageGB: r.MinStorageGB,
 		TitleMatch: r.TitleMatch, MinPrice: r.MinPrice, MaxPrice: r.MaxPrice,
 	}
 	for i := 0; i+1 < len(item.Content); i += 2 {
@@ -644,6 +649,12 @@ func renderRule(r EditableRule, dash int) ([]renderedLine, error) {
 	}
 	if r.MinGPUCores > 0 {
 		add("min_gpu_cores", field+"min_gpu_cores: "+strconv.Itoa(r.MinGPUCores))
+	}
+	if r.MinMemoryGB > 0 {
+		add("min_memory_gb", field+"min_memory_gb: "+strconv.Itoa(r.MinMemoryGB))
+	}
+	if r.MinStorageGB > 0 {
+		add("min_storage_gb", field+"min_storage_gb: "+strconv.Itoa(r.MinStorageGB))
 	}
 	if r.TitleMatch != "" {
 		// 正则一律单引号:单引号里反斜杠不是转义符,\s 原样写下去就是 \s,

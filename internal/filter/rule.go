@@ -26,6 +26,12 @@ type Rule struct {
 	MinCPUCores int      `yaml:"min_cpu_cores"`
 	MinGPUCores int      `yaml:"min_gpu_cores"`
 
+	// MinMemoryGB / MinStorageGB 是内存与存储容量的下限(GB,1TB 计 1024)。
+	// 枚举写法 dimensions.tsMemorySize: [32gb, 36gb] 只能列出写规则时见过的档位,
+	// 日后上游出了新档位(比如 128gb)会被静默漏掉;下限没有这个问题。
+	MinMemoryGB  int `yaml:"min_memory_gb"`
+	MinStorageGB int `yaml:"min_storage_gb"`
+
 	TitleMatch string  `yaml:"title_match"`
 	MinPrice   float64 `yaml:"min_price"`
 	MaxPrice   float64 `yaml:"max_price"`
@@ -67,6 +73,9 @@ func New(rules []Rule) (*Set, error) {
 			if !apple.ValidCategory(c) {
 				return nil, fmt.Errorf("规则 %q 引用了未知分类 %q,可选:%v", r.Name, c, apple.Categories)
 			}
+		}
+		if r.MinCPUCores < 0 || r.MinGPUCores < 0 || r.MinMemoryGB < 0 || r.MinStorageGB < 0 {
+			return nil, fmt.Errorf("规则 %q: 核心数与容量下限不能为负", r.Name)
 		}
 		if r.MinPrice < 0 || r.MaxPrice < 0 {
 			return nil, fmt.Errorf("规则 %q: 价格不能为负", r.Name)
@@ -118,10 +127,25 @@ func (s *Set) UsesDimension(key string) bool { return RulesUseDimension(s.rules,
 // 变了(比如改成大小写不敏感),校验的结论就会和实际行为对不上——
 // 而对不上的表现是「警告说没在用,实际却在用」,又是一次静默的不一致。
 func RulesUseDimension(rules []Rule, key string) bool {
-	for _, r := range rules {
-		if _, ok := r.Dimensions[key]; ok {
+	for i := range rules {
+		if rules[i].usesDimension(key) {
 			return true
 		}
+	}
+	return false
+}
+
+// usesDimension 把容量下限也算作用到了对应维度:漏算的话 fill_missing_memory
+// 会以为没有规则关心内存而跳过补齐,只写了 min_memory_gb 的规则就会静默漏掉整档机型。
+func (r *Rule) usesDimension(key string) bool {
+	if _, ok := r.Dimensions[key]; ok {
+		return true
+	}
+	switch key {
+	case apple.MemoryDimension:
+		return r.MinMemoryGB > 0
+	case apple.CapacityDimension:
+		return r.MinStorageGB > 0
 	}
 	return false
 }
@@ -133,8 +157,9 @@ func RulesUseDimension(rules []Rule, key string) bool {
 //
 // 只考察**用到了该维度**的规则:其余规则的结论不依赖它,补与不补结果一样。
 func (s *Set) MayMatchWithout(p apple.Product, spec Spec, ignore string) bool {
-	for _, r := range s.rules {
-		if _, ok := r.dimensionSet[ignore]; !ok {
+	for i := range s.rules {
+		r := &s.rules[i]
+		if !r.usesDimension(ignore) {
 			continue
 		}
 		if r.matchesIgnoring(p, spec, ignore) {
@@ -172,6 +197,10 @@ func (r *Rule) matchesIgnoring(p apple.Product, spec Spec, ignore string) bool {
 			return false
 		}
 	}
+	if !meetsCapacity(p, apple.MemoryDimension, r.MinMemoryGB, ignore) ||
+		!meetsCapacity(p, apple.CapacityDimension, r.MinStorageGB, ignore) {
+		return false
+	}
 	if len(r.chipSet) > 0 && !r.chipSet[strings.ToLower(spec.Chip)] {
 		return false
 	}
@@ -186,6 +215,16 @@ func (r *Rule) matchesIgnoring(p apple.Product, spec Spec, ignore string) bool {
 		return false
 	}
 	return true
+}
+
+// meetsCapacity 判断容量维度是否达到下限。维度缺失或认不出时视为不满足,
+// 与核心数同理:不把未知当作符合条件。
+func meetsCapacity(p apple.Product, key string, minGB int, ignore string) bool {
+	if minGB <= 0 || key == ignore {
+		return true
+	}
+	gb, ok := apple.CapacityGB(p.Dimensions[key])
+	return ok && gb >= minGB
 }
 
 // toSet 统一转小写:页面维度值本身是小写(如 "24gb"、"macbookpro"),

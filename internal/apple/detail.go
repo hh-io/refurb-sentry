@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode"
@@ -175,6 +176,23 @@ func normalizeCapacity(s string) string {
 		s = strings.TrimSuffix(s, "to") + "tb"
 	}
 	return s
+}
+
+// CapacityGB 把内存或存储的维度值("36gb"、"1tb"、"24 Go")换算成 GB,1TB 按 1024GB 计。
+// 规则的 min_memory_gb / min_storage_gb 靠它比较大小;认不出的取值返回 false,
+// 调用方必须把它当作不满足下限,而不是当作 0 放过或拦下之外的第三种结果。
+func CapacityGB(v string) (int, bool) {
+	s := normalizeCapacity(v)
+	for unit, mul := range map[string]int{"gb": 1, "tb": 1024} {
+		if n, ok := strings.CutSuffix(s, unit); ok {
+			i, err := strconv.Atoi(n)
+			if err != nil || i <= 0 {
+				return 0, false
+			}
+			return i * mul, true
+		}
+	}
+	return 0, false
 }
 
 // IsPermanentMemoryFailure 区分「这台机器的内存永远读不出来」与「这次没读到」。

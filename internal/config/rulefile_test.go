@@ -374,3 +374,18 @@ func TestEditableRuleCoversEveryRuleField(t *testing.T) {
 		}
 	}
 }
+
+func TestCapacityMinimumsRoundTrip(t *testing.T) {
+	f := mustRuleFile(t, sampleConfig)
+	want := EditableRule{Name: "高配", Chips: []string{"M5 Pro"}, MinCPUCores: 15, MinMemoryGB: 36, MinStorageGB: 1024}
+	out, err := f.Replace(0, want)
+	if err != nil {
+		t.Fatalf("写回失败: %v", err)
+	}
+	if !strings.Contains(string(out), "min_memory_gb: 36") || !strings.Contains(string(out), "min_storage_gb: 1024") {
+		t.Fatalf("容量下限没有写进配置:\n%s", out)
+	}
+	if got := mustRuleFile(t, string(out)).Entries()[0].Rule; !sameRule(got, want) {
+		t.Fatalf("读回来不一致:\n想要 %+v\n得到 %+v", want, got)
+	}
+}

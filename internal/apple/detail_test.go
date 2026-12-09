@@ -166,3 +166,17 @@ func TestIsPermanentMemoryFailure(t *testing.T) {
 		}
 	}
 }
+
+func TestCapacityGB(t *testing.T) {
+	cases := map[string]int{"36gb": 36, "1tb": 1024, "2TB": 2048, "24 Go": 24, "512gb": 512}
+	for in, want := range cases {
+		if got, ok := CapacityGB(in); !ok || got != want {
+			t.Errorf("CapacityGB(%q) = %d, %v,期望 %d", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "gb", "1.5tb", "silver", "0gb"} {
+		if _, ok := CapacityGB(in); ok {
+			t.Errorf("CapacityGB(%q) 应认不出", in)
+		}
+	}
+}

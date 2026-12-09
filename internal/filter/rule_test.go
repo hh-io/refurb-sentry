@@ -240,3 +240,62 @@ func TestMayMatchWithoutOnlyConsidersRulesUsingIt(t *testing.T) {
 		t.Error("规则不依赖 tsMemorySize,补齐它不会改变结论,不该为它发请求")
 	}
 }
+
+// 容量下限按 GB 比较,1TB 计 1024GB;维度缺失或认不出时不满足,不把未知当作符合条件。
+func TestCapacityMinimums(t *testing.T) {
+	p := mbp() // 24gb 内存、1tb 存储
+	cases := []struct {
+		name string
+		rule Rule
+		want bool
+	}{
+		{"内存恰好达到下限", Rule{MinMemoryGB: 24}, true},
+		{"内存低于下限", Rule{MinMemoryGB: 32}, false},
+		{"存储 1tb 满足 1000", Rule{MinStorageGB: 1000}, true},
+		{"存储 1tb 满足 1024", Rule{MinStorageGB: 1024}, true},
+		{"存储 1tb 不满足 2048", Rule{MinStorageGB: 2048}, false},
+	}
+	for _, c := range cases {
+		if got := match(t, []Rule{c.rule}, p); got != c.want {
+			t.Errorf("%s: 得到 %v,期望 %v", c.name, got, c.want)
+		}
+	}
+
+	delete(p.Dimensions, "tsMemorySize")
+	if match(t, []Rule{{MinMemoryGB: 8}}, p) {
+		t.Error("缺内存维度时不应满足任何内存下限")
+	}
+	p.Dimensions["tsMemorySize"] = "unknown"
+	if match(t, []Rule{{MinMemoryGB: 8}}, p) {
+		t.Error("认不出的内存取值不应满足下限")
+	}
+}
+
+// 只写了 min_memory_gb 的规则也必须算作用到了内存维度,否则 fill_missing_memory 不会去补,
+// 缺内存的那一档机型被静默漏掉。
+func TestCapacityMinimumCountsAsUsingDimension(t *testing.T) {
+	s := mustSet(t, []Rule{{MinMemoryGB: 32, Chips: []string{"M5 Pro"}}})
+	if !s.UsesDimension(apple.MemoryDimension) {
+		t.Error("min_memory_gb 应算作用到了内存维度")
+	}
+	if s.UsesDimension(apple.CapacityDimension) {
+		t.Error("没写 min_storage_gb 时不应算作用到了存储维度")
+	}
+	p := mbp()
+	delete(p.Dimensions, "tsMemorySize")
+	if !s.MayMatchWithout(p, ParseSpec(p.Title), apple.MemoryDimension) {
+		t.Error("忽略内存后芯片仍符合,应值得补齐")
+	}
+	other := mustSet(t, []Rule{{MinMemoryGB: 32, Chips: []string{"M5 Max"}}})
+	if other.MayMatchWithout(p, ParseSpec(p.Title), apple.MemoryDimension) {
+		t.Error("芯片已不符合,补齐内存也不可能命中")
+	}
+}
+
+func TestNegativeMinimumsRejected(t *testing.T) {
+	for _, r := range []Rule{{MinMemoryGB: -1}, {MinStorageGB: -1}, {MinCPUCores: -1}} {
+		if _, err := New([]Rule{r}); err == nil {
+			t.Errorf("规则 %+v 应被拒绝", r)
+		}
+	}
+}
