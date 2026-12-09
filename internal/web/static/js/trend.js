@@ -4,7 +4,7 @@
 // 线的颜色按尺寸在机型里的次序固定分配,切换尺寸筛选不会让剩下的线换色。
 import { h, s, fmtPrice, fmtAmount, niceStep } from './lib.js';
 
-const H = 220;
+const DEFAULT_H = 220;
 const PAD = { top: 12, right: 76, bottom: 26, left: 56 };
 const DAY = 86400000;
 
@@ -18,9 +18,10 @@ const fmtDay = (t) => {
 };
 
 // series: [{ label, slot, points: [{ day, low, count }] }],slot 是 0 起的固定色槽。
-// width 是容器的实际宽度:按它定 viewBox,文字就不会随屏幕变宽而一起放大。
-export function trendChart(series, { symbol, width = 720 }) {
-  const W = Math.max(420, Math.round(width));
+// width 是容器的实际宽度:按它定 viewBox,文字就不会随屏幕变宽而一起放大。height 给侧栏里的小图用。
+export function trendChart(series, { symbol, width = 720, height = DEFAULT_H }) {
+  const W = Math.max(280, Math.round(width));
+  const H = height;
   const all = series.flatMap((x) => x.points);
   if (!all.length) return null;
   const days = all.map((p) => parseDay(p.day));

@@ -112,16 +112,19 @@ type catalogResponse struct {
 
 // dimKeys 是价格页的提醒条件要用到的维度键名。由接口给出而不是写死在前端:
 // 键名是上游页面的原样拼写,只在 Go 里登记一处,改了不必再去 JS 里找第二份。
+// Color 不进提醒条件的专用字段,只用来把同一配置的不同外观合并成一行、画出色块。
 type dimKeys struct {
 	Model   string `json:"model"`
 	Size    string `json:"size"`
 	Memory  string `json:"memory"`
 	Storage string `json:"storage"`
+	Color   string `json:"color"`
 }
 
 var catalogKeys = dimKeys{
 	Model: catalog.ModelDimension, Size: catalog.SizeDimension,
 	Memory: apple.MemoryDimension, Storage: apple.CapacityDimension,
+	Color: history.ColorDimension,
 }
 
 // handleCatalog 返回按 SPU、SKU 归好类的货架:当前在架的取自运行快照,

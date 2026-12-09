@@ -5,7 +5,7 @@
 // 命中与否一律由服务端规则引擎计算,这里不做任何匹配。
 
 // 维度键名由 /api/catalog 的 keys 给出(只在 Go 里登记一处),页面拿到数据后先调用 useKeys。
-export const K = { model: '', size: '', memory: '', storage: '' };
+export const K = { model: '', size: '', memory: '', storage: '', color: '' };
 export function useKeys(keys) {
   Object.assign(K, keys);
 }
