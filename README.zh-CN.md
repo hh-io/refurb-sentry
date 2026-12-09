@@ -153,6 +153,8 @@ RMB 14,999 → RMB 13,499（降 RMB 1,500，10.0%）
 https://www.apple.com.cn/shop/product/...
 ```
 
+默认只推送上架与降价。数据源没有库存数量，下架只说明货号从页面上消失了；想收下架推送就写 `notify.events: [listed, price_drop, delisted]`。下架照常计入日报与历史档案。
+
 ### 批量合并摘要（当单轮事件数超过 `notify.digest_threshold` 时自动触发，默认 5）
 
 ```text

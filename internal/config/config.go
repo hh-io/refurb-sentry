@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/hh-io/refurb-sentry/internal/apple"
 	"github.com/hh-io/refurb-sentry/internal/filter"
 	"github.com/hh-io/refurb-sentry/internal/notify"
+	"github.com/hh-io/refurb-sentry/internal/state"
 )
 
 // Duration 让 YAML 里可以直接写 "120s"、"2m" 这类可读时长。
@@ -111,7 +113,14 @@ type NotifyConfig struct {
 	// 其中「命中规则数」还能暴露规则写错——维度键名抄错、型号猜错的表现
 	// 正是它长期为 0,而那类错误在别处不会有任何报错。
 	DailySummary string `yaml:"daily_summary"`
+	// Events 是要推送的事件类型(listed / price_drop / delisted),默认不推下架:
+	// 数据源没有库存数量,下架只说明货号从页面上消失了,用户在意的是「有货了」与「便宜了」。
+	// 过滤只作用于推送,状态库、计数器与历史档案照常记录下架。
+	Events []string `yaml:"events"`
 }
+
+// DefaultEvents 是默认推送的事件类型。
+var DefaultEvents = []string{string(state.EventListed), string(state.EventPriceDrop)}
 
 // DefaultDailySummary 是每日汇总的默认时刻。默认开启而不是关闭:
 // 这个工具的常态是配一条窄规则等上几个月,期间「手机安静」既可能是没货,
@@ -167,7 +176,7 @@ func Default() Config {
 		},
 		Notify: NotifyConfig{
 			Group: "refurb-sentry", DigestThreshold: 5, Lang: string(notify.DefaultLang),
-			DailySummary: DefaultDailySummary,
+			DailySummary: DefaultDailySummary, Events: append([]string(nil), DefaultEvents...),
 		},
 	}
 }
@@ -226,6 +235,11 @@ func (c *Config) Validate() (warnings []string, err error) {
 		return nil, e
 	}
 	c.Notify.Lang = string(lang)
+	events, err := normalizeEvents(c.Notify.Events)
+	if err != nil {
+		return nil, err
+	}
+	c.Notify.Events = events
 
 	if len(c.Regions) == 0 {
 		return nil, fmt.Errorf("regions 不能为空,可选:%v", apple.RegionCodes())
@@ -363,4 +377,27 @@ func IsLoopbackHost(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// normalizeEvents 校验并去重事件类型。空列表是错误而不是回填默认值:
+// 省略这一项时 Default() 已经给了默认值,走到这里的空列表是用户显式写空的,
+// 而「一种事件都不推」不是一个有意义的配置——不想收推送应当关掉渠道。
+func normalizeEvents(in []string) ([]string, error) {
+	valid := []state.EventKind{state.EventListed, state.EventPriceDrop, state.EventDelisted}
+	if len(in) == 0 {
+		return nil, fmt.Errorf("notify.events 不能为空,可选:%v;不想收推送请关掉渠道", valid)
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, e := range in {
+		e = strings.ToLower(strings.TrimSpace(e))
+		if !slices.Contains(valid, state.EventKind(e)) {
+			return nil, fmt.Errorf("notify.events 里的 %q 不是已知的事件类型,可选:%v", e, valid)
+		}
+		if !seen[e] {
+			seen[e] = true
+			out = append(out, e)
+		}
+	}
+	return out, nil
 }

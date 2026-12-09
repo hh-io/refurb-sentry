@@ -59,7 +59,7 @@ func newMemoryRunner(t *testing.T, fill bool) *Runner {
 		cfg: &config.Config{
 			StatePath: filepath.Join(t.TempDir(), "state.json"),
 			HTTP:      config.HTTPConfig{FillMissingMemory: fill},
-			Notify:    config.NotifyConfig{DigestThreshold: 100},
+			Notify:    config.NotifyConfig{DigestThreshold: 100, Events: []string{"listed", "price_drop", "delisted"}},
 			History:   config.HistoryConfig{Enabled: new(bool)},
 		},
 		client:   client,

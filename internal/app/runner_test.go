@@ -53,7 +53,7 @@ func newTestRunner(t *testing.T, n notify.Notifier, st *state.State) *Runner {
 	return &Runner{
 		cfg: &config.Config{
 			StatePath: filepath.Join(dir, "state.json"),
-			Notify:    config.NotifyConfig{DigestThreshold: 100},
+			Notify:    config.NotifyConfig{DigestThreshold: 100, Events: []string{"listed", "price_drop", "delisted"}},
 			History:   config.HistoryConfig{Path: filepath.Join(dir, "history.jsonl")},
 		},
 		rules:  rules,
@@ -233,5 +233,25 @@ func TestSuccessResetsRollbackCounter(t *testing.T) {
 	}
 	if r.rollbacks != 0 {
 		t.Fatalf("推送成功后计数应清零,实际 %d", r.rollbacks)
+	}
+}
+
+// 不推送的事件类型既不发出去,也不算未送达:渠道全挂时下架照样提交进基线,
+// 否则一个永远不会推送的事件会让每一轮都回滚。
+func TestUnpushedKindsSkipDispatch(t *testing.T) {
+	st := state.New()
+	st.Apply("CN", "mac", []apple.Product{prod("A/A", 100000), prod("B/A", 200000)}, time.Now())
+
+	n := &stubNotifier{failFrom: 1}
+	r := newTestRunner(t, n, st)
+	r.cfg.Notify.Events = config.DefaultEvents
+	if err := r.settle(context.Background(), cnMac(t, []apple.Product{prod("A/A", 100000)}), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if n.calls != 0 {
+		t.Errorf("默认不推下架,却发送了 %d 次", n.calls)
+	}
+	if _, ok := st.Items["CN/mac/B/A"]; ok {
+		t.Error("下架不推送时也应提交进基线")
 	}
 }

@@ -51,6 +51,9 @@ notify:
   lang: zh-CN
   # 一轮内命中事件超过此数量时合并成一条摘要,避免 Apple 批量上架时刷屏。
   digest_threshold: 5
+  # 推送哪些事件:listed(上架)、price_drop(降价)、delisted(下架)。默认不推下架——
+  # 数据源没有库存数量,下架只说明货号从页面上消失了。下架照常记进状态、日报与历史档案。
+  events: [listed, price_drop]
   # 每日汇总的触发时刻,格式 "HH:MM"。默认 09:00,显式写成空串即关闭。
   #
   # 注意这一项与 interval 那些不同:空值不会被回填成默认时刻,否则就再也关不掉了。

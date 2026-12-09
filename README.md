@@ -153,6 +153,8 @@ Matched rule: iMac under 2k
 https://www.apple.com/shop/product/...
 ```
 
+Only listings and price drops are pushed by default. The source has no stock counts, so a delisting only says a part number left the page; set `notify.events: [listed, price_drop, delisted]` to be notified of those too. Delistings still count in the daily summary and the history archive.
+
 ### Digest Alert (Triggered when a round's changes exceed `notify.digest_threshold`, default 5)
 
 ```text

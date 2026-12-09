@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -636,6 +637,11 @@ func (r *Runner) dispatch(ctx context.Context, events []state.Event) ([]state.Ev
 
 	matched := make([]state.Event, 0, len(events))
 	for _, ev := range events {
+		// 不推送的事件类型在规则之前挡掉:它们不算命中,也就不进「命中规则数」,
+		// 更不会因为没送达而触发回滚。
+		if !slices.Contains(r.cfg.Notify.Events, string(ev.Kind)) {
+			continue
+		}
 		spec := filter.ParseSpec(ev.Product.Title)
 		ok, names := r.ruleSet().Match(ev.Product, spec)
 		if !ok {

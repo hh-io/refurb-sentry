@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -587,5 +588,29 @@ func TestWebEnvOverrides(t *testing.T) {
 	}
 	if cfg.Web.Enabled() {
 		t.Fatalf("REFURB_WEB_LISTEN=\"\" 应当关闭控制台")
+	}
+}
+
+func TestNotifyEvents(t *testing.T) {
+	cfg, _, err := Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.Notify.Events, []string{"listed", "price_drop"}) {
+		t.Errorf("默认应只推上架与降价,实际 %v", cfg.Notify.Events)
+	}
+
+	cfg, _, err = Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\nnotify:\n  events: [Listed, delisted, listed]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(cfg.Notify.Events, []string{"listed", "delisted"}) {
+		t.Errorf("应归一化大小写并去重,实际 %v", cfg.Notify.Events)
+	}
+
+	for _, body := range []string{"events: [restock]", "events: []", "events:"} {
+		if _, _, err := Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\nnotify:\n  "+body+"\n")); err == nil {
+			t.Errorf("notify.%s 应被拒绝", body)
+		}
 	}
 }
