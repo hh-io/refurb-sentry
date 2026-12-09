@@ -116,7 +116,7 @@
 - 日志用自定义的 `consoleHandler` 而非 slog 的 TextHandler。理由、`WithAttrs` 的分组语义
   与引号规则见 `cmd/refurb-sentry/log.go`。
 - **Web 控制台(`internal/web`)没有前端构建链**:原生 ES module + CSS,经 `go:embed` 打进二进制,
-  字体(OFL,许可证随附在 `static/fonts/`)也在里面。不要引入 npm、打包器或任何 CDN 资源——
+  字体只用系统字体栈,不打包 webfont。不要引入 npm、打包器或任何 CDN 资源——
   单文件分发与离线可用是部署前提。页面的主要内容是上游商品标题(唯一不受控的文本),
   前端一律经 `lib.js` 的 `h()` 用 textContent 写入,CSP 禁止内联脚本与内联样式,是第二道闸;
   样式要动态设置只能走 `el.style`(CSSOM),`setAttribute('style')` 会被 CSP 拦下且不报错。

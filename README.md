@@ -523,7 +523,7 @@ archive started), `listed`, `price` or `delisted`:
 
 ## Web Console
 
-The console is built into the same binary and is off by default. When enabled, it shows runtime status, the current shelf, price history charts and logs in a browser, and lets you create and edit rules. Pages and fonts are embedded in the binary; nothing is loaded from the network.
+The console is built into the same binary and is off by default. When enabled, it shows runtime status, the current shelf, price history charts and logs in a browser, and lets you create and edit rules. Pages are embedded in the binary and use system fonts; nothing is loaded from the network.
 
 ### 1. Enabling
 

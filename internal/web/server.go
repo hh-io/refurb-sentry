@@ -91,9 +91,8 @@ func (s *Server) Handler() http.Handler {
 	root.HandleFunc("GET /login", s.handleLoginPage)
 	root.HandleFunc("POST /login", s.handleLogin)
 	root.HandleFunc("POST /logout", s.handleLogout)
-	// 登录页要用到样式与字体,这两类资源不含任何数据,不必鉴权。
+	// 登录页要用到样式,样式不含任何数据,不必鉴权。
 	root.Handle("GET /css/", s.serveStatic())
-	root.Handle("GET /fonts/", s.serveStatic())
 	root.Handle("/", s.guard(api))
 	return securityHeaders(root)
 }
