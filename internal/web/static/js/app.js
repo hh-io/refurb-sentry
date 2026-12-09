@@ -1,6 +1,6 @@
 // 控制台入口:哈希路由与外框。每个页面是一个模块,导出 mount(view, ctx),
 // 可返回一个清理函数(停掉定时器、中止请求),切页时调用。
-import { api, h, emptyState } from './lib.js';
+import { api, h, emptyState, navCount } from './lib.js';
 import * as overviewPage from './overview.js';
 import * as pricesPage from './prices.js';
 import * as alertsPage from './alerts.js';
@@ -17,7 +17,7 @@ const pages = {
   rules: rulesPage,
 };
 const defaultRoute = 'prices';
-// 旧链接(货架页)仍然落得到地方;高级编辑不在侧栏里,高亮它的入口「提醒」。
+// 旧链接(货架页)仍然落得到地方;高级编辑不在导航里,高亮它的入口「提醒」。
 const aliases = { catalog: 'prices' };
 const navOf = { rules: 'alerts' };
 
@@ -63,7 +63,7 @@ async function render() {
   }
 }
 
-// 侧栏的运行状态每 15 秒取一次,倒计时每秒按手上的那份数据重算,不必每秒请求。
+// 顶栏的运行状态每 15 秒取一次,倒计时每秒按手上的那份数据重算,不必每秒请求。
 const STATUS_MS = 15000;
 let status = null;
 let statusErr = '';
@@ -92,6 +92,7 @@ async function init() {
   if (meta) {
     document.getElementById('version').textContent = meta.version;
     if (meta.auth) document.getElementById('logout').hidden = false;
+    api('/api/rules').then((r) => navCount(r.rules.length), (err) => console.error('读取规则条数失败', err));
     pollStatus();
     setInterval(drawStatus, 1000);
   }

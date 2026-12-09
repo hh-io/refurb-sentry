@@ -145,6 +145,12 @@ export function fmtCount(n) {
 
 // ---------- 交互 ----------
 
+// navCount 更新顶栏「提醒」后面的条数。读到规则的页面顺手调用,外框自己只在启动时取一次。
+export function navCount(n) {
+  const el = document.getElementById('nav-alerts');
+  if (el) el.textContent = n ? String(n) : '';
+}
+
 let toastTimer;
 export function toast(message, { bad = false } = {}) {
   document.querySelector('.toast')?.remove();

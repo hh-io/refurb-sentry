@@ -113,54 +113,43 @@ button { cursor: pointer; }
 
 /* ---------- 外框 ---------- */
 
-.shell { display: flex; min-height: 100vh; }
+.shell { display: flex; flex-direction: column; min-height: 100vh; }
 
-.side {
-  position: sticky; top: 0; height: 100vh;
-  width: 240px; flex-shrink: 0;
-  padding: 28px 16px;
-  display: flex; flex-direction: column; gap: 32px;
-  border-right: 1px solid var(--line);
+/* 顶栏取代了原来的左侧栏:价格页自己有一列机型,两列都放左边会吃掉一半横向空间。 */
+.top {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+  min-height: 52px; padding: 0 20px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.brand { display: flex; align-items: center; gap: 8px; }
 .brand svg { flex-shrink: 0; }
-.brand-name { display: flex; flex-direction: column; gap: 2px; }
-.brand-name b { font-family: var(--mono); font-size: 14px; font-weight: 500; }
-.brand-name span { font-size: 12px; color: var(--ink-3); }
+.brand b { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+.brand span { font-size: 12px; color: var(--ink-3); }
 
-.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav { display: flex; gap: 2px; overflow-x: auto; }
 .nav a {
-  display: flex; align-items: center; gap: 12px;
-  height: 44px; padding: 0 14px; border-radius: 10px;
-  font-size: 14px; color: var(--ink-2);
+  display: flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 12px; border-radius: 8px;
+  font-size: 13px; color: var(--ink-2); white-space: nowrap;
 }
 .nav a:hover { background: var(--hover); color: var(--ink); }
-.nav a[aria-current="page"] {
-  background: var(--surface); color: var(--ink); font-weight: 500;
-  box-shadow: 0 0 0 1px var(--line);
-}
+.nav a[aria-current="page"] { background: var(--sunken); color: var(--ink); font-weight: 600; }
+.nav-n { font-size: 12px; font-weight: 400; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
-.side-status {
-  margin-top: auto;
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 16px; border-radius: 12px;
-  background: var(--surface); box-shadow: 0 0 0 1px var(--line);
-  font-size: 12px; line-height: 18px; color: var(--ink-3);
-}
-/* 状态卡里没有任何可见内容时(比如未登录模式下还没取到运行状态)整块隐藏,免得留一个空框。 */
-.side-status:not(:has(> :not([hidden]))) { display: none; }
-.side-status .state { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--green); }
-.side-status .state.bad { color: var(--rust); }
-.side-status form { margin: 0; }
-.side-live { display: flex; flex-direction: column; gap: 8px; }
+.top-status { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--ink-3); }
+.top-status form { margin: 0; }
+.top-live { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.top-live .state { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--green); }
+.top-live .state.bad { color: var(--rust); }
 .head-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 13px; }
 .linkish { border: 0; background: none; padding: 0; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
 .linkish:hover { color: var(--ink); }
 
 .main {
   flex-grow: 1; min-width: 0;
-  padding: 40px 48px 56px;
-  display: flex; flex-direction: column; gap: 24px;
+  padding: 28px 32px 48px;
+  display: flex; flex-direction: column; gap: 20px;
 }
 
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
@@ -680,16 +669,10 @@ details.more > .field { margin-top: 12px; }
   .skutable.caps .col-extra { display: none; }
   .skutable th:first-child, .skutable td:first-child { padding-left: 16px; }
   .alerts { grid-template-columns: 1fr; }
-  .shell { flex-direction: column; }
-  .side {
-    position: sticky; top: 0; z-index: 10; height: auto; width: auto;
-    flex-direction: row; align-items: center; gap: 12px;
-    padding: 10px 16px; background: var(--bg); border-right: 0; border-bottom: 1px solid var(--line);
-  }
-  .brand-name span, .side-status { display: none; }
-  .nav { flex-direction: row; overflow-x: auto; gap: 2px; margin-left: auto; }
-  .nav a { height: 40px; padding: 0 10px; gap: 6px; font-size: 13px; white-space: nowrap; }
-  .nav a svg { display: none; }
+  .top { gap: 12px; padding: 0 16px; }
+  .brand span, .top-status { display: none; }
+  .nav { margin-left: auto; }
+  .nav a { padding: 0 8px; }
   .main { padding: 20px 16px 40px; gap: 18px; }
   .page-head h1 { font-size: 24px; }
 
@@ -737,7 +720,5 @@ details.more > .field { margin-top: 12px; }
 }
 
 @media (max-width: 520px) {
-  .brand-name { display: none; }
-  .brand { padding: 0; }
-  .nav a { padding: 0 8px; }
+  .brand b { display: none; }
 }

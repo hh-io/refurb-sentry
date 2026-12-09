@@ -134,18 +134,22 @@ export function mount(view) {
   };
 }
 
-export function roundTag(r) {
+function roundWords(r) {
   const map = {
     quiet: ['k-ok', '本轮无变化'],
     change: ['k-ok', `本轮 ${r.events} 处变动`],
     rollback: ['k-warn', '未送达,已回滚'],
     failed: ['k-bad', r.failed.length ? `${r.failed.join('、')} 抓取失败` : '本轮失败'],
   };
-  const [cls, text] = map[r.outcome] || ['k-mute', r.outcome];
+  return map[r.outcome] || ['k-mute', r.outcome];
+}
+
+export function roundTag(r) {
+  const [cls, text] = roundWords(r);
   return h('span', { class: ['tag', cls], title: r.err || '' }, h('span', { class: 'dot' }), text);
 }
 
-// sideStatus 刷新侧栏底部的运行状态卡片,由 app.js 定时调用。
+// sideStatus 刷新顶栏右侧的运行状态,由 app.js 定时调用。
 export function sideStatus(el, st, meta, error) {
   if (error) {
     el.replaceChildren(h('div', { class: 'state bad' }, h('span', { class: 'dot' }), '连不上 refurb-sentry'),
@@ -154,9 +158,13 @@ export function sideStatus(el, st, meta, error) {
   }
   const next = st.next_round ? Math.max(0, Math.round((toDate(st.next_round) - Date.now()) / 1000)) : null;
   const countdown = next === null ? '首轮进行中' : next === 0 ? '即将开始下一轮' : `下一轮约 ${Math.floor(next / 60)}:${String(next % 60).padStart(2, '0')} 后`;
-  el.replaceChildren(
-    h('div', { class: ['state', st.last_round?.outcome === 'failed' && 'bad'] }, h('span', { class: 'dot' }),
+  const last = st.last_round;
+  // replaceChildren 会把 null 当成文本 "null" 插进去,先滤掉。
+  el.replaceChildren(...[
+    h('div', { class: ['state', last?.outcome === 'failed' && 'bad'] }, h('span', { class: 'dot' }),
       `${st.dry_run ? '试运行' : '运行中'} · ` + (Date.now() - toDate(st.started) < 60000 ? '刚启动' : `已运行 ${fmtDuration(Date.now() - toDate(st.started))}`)),
-    h('div', { text: countdown }),
-    h('div', { text: meta.auth ? '口令访问' : '仅本机访问' }));
+    h('span', { text: countdown }),
+    last ? h('span', { text: `上轮 ${fmtClock(last.at)} · ${(last.took_ms / 1000).toFixed(1)}s · ${roundWords(last)[1]}` }) : null,
+    h('span', { text: meta.auth ? '口令访问' : '仅本机访问' }),
+  ].filter(Boolean));
 }
