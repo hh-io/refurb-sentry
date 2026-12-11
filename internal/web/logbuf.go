@@ -68,7 +68,7 @@ func (b *LogBuffer) add(line string) {
 	}
 	l := LogLine{Seq: b.next, Text: line}
 	b.next++
-	// 行格式:时间 + 空格 + 级别(左对齐到 5 位) + 空格 + 正文,见 cmd/refurb-sentry/log.go。
+	// 行格式:时间 + 空格 + 级别(左对齐到 5 位) + 空格 + 正文,见 cmd/windfall/log.go。
 	if len(line) > logTimeLen+7 && line[logTimeLen] == ' ' {
 		l.Time = line[:logTimeLen]
 		l.Level = strings.TrimSpace(line[logTimeLen+1 : logTimeLen+6])

@@ -1,4 +1,4 @@
-module github.com/hh-io/refurb-sentry
+module github.com/hh-io/windfall
 
 go 1.26.8
 

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // settleRound 模拟 RunOnce 的外壳:清零计数、跑第二阶段、记下结果。

@@ -7,8 +7,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/filter"
 )
 
 func testScope(t *testing.T, code, category string) scope {

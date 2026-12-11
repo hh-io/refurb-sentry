@@ -5,9 +5,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // Outcome 是一轮监控的结果,供控制台的「最近若干轮」色条使用。

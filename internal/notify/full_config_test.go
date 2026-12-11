@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/notify"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/notify"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // fullWebhookChannels 是全量配置参考里必须存在的 webhook 模板。

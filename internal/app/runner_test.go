@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/notify"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/notify"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // stubNotifier 按 failFrom 决定从第几次发送开始失败,用于构造「部分事件送达」。

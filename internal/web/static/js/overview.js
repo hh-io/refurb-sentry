@@ -152,7 +152,7 @@ export function roundTag(r) {
 // sideStatus 刷新顶栏右侧的运行状态,由 app.js 定时调用。
 export function sideStatus(el, st, meta, error) {
   if (error) {
-    el.replaceChildren(h('div', { class: 'state bad' }, h('span', { class: 'dot' }), '连不上 refurb-sentry'),
+    el.replaceChildren(h('div', { class: 'state bad' }, h('span', { class: 'dot' }), '连不上 windfall'),
       h('div', { text: error }));
     return;
   }

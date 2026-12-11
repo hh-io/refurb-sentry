@@ -4,7 +4,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
+	"github.com/hh-io/windfall/internal/apple"
 )
 
 // PricePoint 是一次售卖期间的一个价格,At 是该价格开始生效的时刻。

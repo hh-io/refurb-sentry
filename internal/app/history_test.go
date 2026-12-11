@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/history"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/history"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 func readHistory(t *testing.T, r *Runner) []history.Record {

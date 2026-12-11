@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/history"
-	"github.com/hh-io/refurb-sentry/internal/notify"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/history"
+	"github.com/hh-io/windfall/internal/notify"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 type scope struct {

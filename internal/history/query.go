@@ -1,9 +1,9 @@
 package history
 
 import (
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/catalog"
-	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/catalog"
+	"github.com/hh-io/windfall/internal/filter"
 )
 
 // Query 是按规格查档案的条件。每项内多个取值之间是 OR,各项之间是 AND,与规则的写法一致;

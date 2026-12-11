@@ -6,8 +6,8 @@ body:
     id: version
     attributes:
       label: 版本 / Version
-      description: "`refurb-sentry -version` 的输出 / Output of `refurb-sentry -version`"
-      placeholder: refurb-sentry v1.2.0
+      description: "`windfall -version` 的输出 / Output of `windfall -version`"
+      placeholder: windfall v1.2.0
     validations:
       required: true
 

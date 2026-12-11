@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/filter"
 )
 
 // 键名是上游页面的原样拼写,见 -list-dims 的输出。机型与尺寸决定 SPU;

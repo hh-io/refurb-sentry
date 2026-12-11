@@ -8,8 +8,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // Kind 是档案行的类型。

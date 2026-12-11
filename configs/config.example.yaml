@@ -1,4 +1,4 @@
-# refurb-sentry 最小配置:监控 CN 站 Mac 分类,命中规则时用 Bark 推送。
+# windfall 最小配置:监控 CN 站 Mac 分类,命中规则时用 Bark 推送。
 # 复制后按需修改:cp configs/config.example.yaml configs/config.yaml
 #
 # 这里只写了必填项,其余全部走内置默认值(轮询 120s、状态存 data/state.json、

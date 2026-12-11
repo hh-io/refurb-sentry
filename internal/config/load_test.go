@@ -313,14 +313,14 @@ func TestUrgentWithoutBarkWarns(t *testing.T) {
 }
 
 func TestHistoryDefaults(t *testing.T) {
-	cfg, warnings, err := Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\nstate_path: /var/lib/refurb-sentry/state.json\n"))
+	cfg, warnings, err := Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\nstate_path: /var/lib/windfall/state.json\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !cfg.History.IsEnabled() {
 		t.Error("历史档案应默认开启")
 	}
-	if cfg.History.Path != "/var/lib/refurb-sentry/history.jsonl" {
+	if cfg.History.Path != "/var/lib/windfall/history.jsonl" {
 		t.Errorf("档案默认应与状态文件同目录,实际 %q", cfg.History.Path)
 	}
 	if hasWarning(warnings, "history") {

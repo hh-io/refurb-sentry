@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/notify"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/notify"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // detailServer 提供详情页 fixture,并统计被请求了多少次。

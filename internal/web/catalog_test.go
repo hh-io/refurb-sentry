@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/app"
-	"github.com/hh-io/refurb-sentry/internal/catalog"
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/history"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/app"
+	"github.com/hh-io/windfall/internal/catalog"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/history"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 func catalogEntry(pn, title string, price int64, dims map[string]string) state.Entry {

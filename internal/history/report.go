@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/catalog"
-	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/catalog"
+	"github.com/hh-io/windfall/internal/filter"
 )
 
 // Filter 是 -history 的查询条件。Sets 之间是 AND:命令行临时拼出的条件

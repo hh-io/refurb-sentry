@@ -18,7 +18,7 @@ ARG TARGETOS TARGETARCH
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
-    -o /out/refurb-sentry ./cmd/refurb-sentry
+    -o /out/windfall ./cmd/windfall
 
 FROM alpine:3.22
 
@@ -33,10 +33,10 @@ WORKDIR /app
 # 用户不必自己 chown;换成 bind mount 就得自己保证宿主目录属于 uid 1000。
 RUN mkdir -p /app/data /app/configs && chown -R app:app /app
 
-COPY --from=build /out/refurb-sentry /usr/local/bin/refurb-sentry
+COPY --from=build /out/windfall /usr/local/bin/windfall
 
 USER app
 
 # -config 的默认值就是相对 WORKDIR 的 configs/config.yaml,不必再传参。
 # ENTRYPOINT 而非 CMD:这样 docker run ... -once -dry-run 能直接把参数接上去。
-ENTRYPOINT ["refurb-sentry"]
+ENTRYPOINT ["windfall"]

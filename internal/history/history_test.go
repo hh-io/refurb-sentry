@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 var t0 = time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/config"
+	"github.com/hh-io/windfall/internal/config"
 )
 
 const (
-	cookieName = "refurb_sentry_token"
+	cookieName = "windfall_token"
 	cookieAge  = 30 * 24 * time.Hour
 	// loginPenalty 是口令错误后的固定等待,让在线枚举慢到没有意义。
 	loginPenalty = 500 * time.Millisecond

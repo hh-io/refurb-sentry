@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/windfall/internal/filter"
 )
 
 // sampleConfig 模仿一份手工维护了很久的配置:大段注释、空行、${VAR} 引用、
 // 规则上方的实测笔记。改写一条规则时,其余每一个字节都不该动。
-const sampleConfig = `# refurb-sentry 配置
+const sampleConfig = `# windfall 配置
 regions: [CN]
 categories: [mac, watch]
 

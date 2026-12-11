@@ -1,4 +1,4 @@
-// Command refurb-sentry 监控 Apple 官网翻新store的上架、降价与下架并实时推送。
+// Command windfall 监控 Apple 官网翻新store的上架、降价与下架并实时推送。
 package main
 
 import (
@@ -14,13 +14,13 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/hh-io/refurb-sentry/internal/app"
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/notify"
-	"github.com/hh-io/refurb-sentry/internal/state"
-	"github.com/hh-io/refurb-sentry/internal/web"
+	"github.com/hh-io/windfall/internal/app"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/notify"
+	"github.com/hh-io/windfall/internal/state"
+	"github.com/hh-io/windfall/internal/web"
 )
 
 // version 由构建时通过 -ldflags "-X main.version=..." 注入。
@@ -40,7 +40,7 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Println("refurb-sentry", version)
+		fmt.Println("windfall", version)
 		return
 	}
 

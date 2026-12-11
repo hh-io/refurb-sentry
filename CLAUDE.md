@@ -1,4 +1,4 @@
-# refurb-sentry 项目约定
+# windfall 项目约定
 
 > 这份文档只记**红线、结论与跨文件的约定**。每条「为什么这么做」的完整推理,
 > 都写在它守护的那段代码旁边——动某块代码前先读那个文件的注释,不要只读这里。
@@ -114,7 +114,7 @@
 - **日志走 stderr,控制台通知与 `-list-dims`、`-history` 的输出走 stdout**。三种守护方式都同时收两个流,
   所以搞错不影响功能,只会误导那些自己重定向输出的人——只写 `>log.txt` 会把全部日志漏掉。
 - 日志用自定义的 `consoleHandler` 而非 slog 的 TextHandler。理由、`WithAttrs` 的分组语义
-  与引号规则见 `cmd/refurb-sentry/log.go`。
+  与引号规则见 `cmd/windfall/log.go`。
 - **Web 控制台(`internal/web`)没有前端构建链**:原生 ES module + CSS,经 `go:embed` 打进二进制,
   字体只用系统字体栈,不打包 webfont。不要引入 npm、打包器或任何 CDN 资源——
   单文件分发与离线可用是部署前提。页面的主要内容是上游商品标题(唯一不受控的文本),
@@ -165,7 +165,7 @@
 
 | 改了什么 | 必须一起改 |
 |---|---|
-| 日志行格式 | `internal/web/logbuf.go` 按固定列宽从行首切出时间与级别(改了列宽,控制台日志页的级别筛选会静默失效,`TestLogBufferParsesConsoleLines` 会红);稳态体积估算(**每行约 40 字节、一年约 10MB**)出现在两版 README、`deploy/docker-compose.yml` 与 `deploy/com.refurb-sentry.plist` 的注释里——这四处的读者都要就地看到这个数。曾经 README 写 25MB 而 compose 写 50MB,谁都不知道该信哪个 |
+| 日志行格式 | `internal/web/logbuf.go` 按固定列宽从行首切出时间与级别(改了列宽,控制台日志页的级别筛选会静默失效,`TestLogBufferParsesConsoleLines` 会红);稳态体积估算(**每行约 40 字节、一年约 10MB**)出现在两版 README、`deploy/docker-compose.yml` 与 `deploy/io.github.hh-io.windfall.plist` 的注释里——这四处的读者都要就地看到这个数。曾经 README 写 25MB 而 compose 写 50MB,谁都不知道该信哪个 |
 | 参数、规则字段、地区/分类、行为约束 | `README.md`(英)与 `README.zh-CN.md`(中)内容对等、顶部互链。只改一版会留下一份静默过期的文档 |
 | 空结果阈值 `emptyStreakThreshold`(`internal/state/state.go`) | 控制台 `internal/web/status.go` 的「空结果 N/3」与 `static/js/overview.js` 抓取范围卡片底部的说明都写死了 3,两版 README 的运行状态说明也写着 n/3。改了阈值不会报错,只会让控制台显示错的分母 |
 | 新增地区 | `internal/apple/regions.go` 加一行(启动校验会验证可用性);`.github/ISSUE_TEMPLATE/spec_parse.yml` 的地区下拉是**手抄清单**,漏了不报错,只会让新地区的用户提不了规格解析 issue;新语种要抓真实标题补进 `TestParseSpecNanoTexture`,纳米纹理的写法认不出来同样不报错;新货币还要补 `internal/apple/model.go` 的符号表,否则展示退化成 "XXX 999" |
@@ -195,11 +195,11 @@ cask caveats、compose 注释里让用户 cp 的都是它),`configs/config.full.
 
 ```bash
 go test ./... && go vet ./... && gofmt -l .
-./refurb-sentry -config configs/config.yaml -list-dims              # 查当前可用的过滤维度
-./refurb-sentry -config configs/config.yaml -list-dims -skeleton    # 另附可粘贴的规则骨架
-./refurb-sentry -config configs/config.yaml -once -dry-run
-./refurb-sentry -config configs/config.yaml -history -chip "M5 Pro" -memory 32gb   # 查历史档案
-REFURB_WEB_LISTEN=127.0.0.1:8120 ./refurb-sentry -config configs/config.yaml -dry-run   # 看控制台(价格页可看,设提醒在试运行下只读)
+./windfall -config configs/config.yaml -list-dims              # 查当前可用的过滤维度
+./windfall -config configs/config.yaml -list-dims -skeleton    # 另附可粘贴的规则骨架
+./windfall -config configs/config.yaml -once -dry-run
+./windfall -config configs/config.yaml -history -chip "M5 Pro" -memory 32gb   # 查历史档案
+REFURB_WEB_LISTEN=127.0.0.1:8120 ./windfall -config configs/config.yaml -dry-run   # 看控制台(价格页可看,设提醒在试运行下只读)
 ```
 
 CI(`.github/workflows/ci.yml`)在每次 push / PR 上跑同样的三项检查。
@@ -215,7 +215,7 @@ darwin/linux 的 amd64、arm64、armv7 归档并发布 release。版本号通过
   不让一个可选渠道拖垮归档与镜像的发布。二进制没有 Apple 签名与公证,
   cask 用 postflight 钩子摘 quarantine 属性,否则用户第一次运行就被 Gatekeeper 拦下——
   这一点在 caveats 里对用户如实写明了。
-- 同一个 workflow 并行构建并推送 `ghcr.io/hh-io/refurb-sentry` 的 amd64/arm64 镜像
+- 同一个 workflow 并行构建并推送 `ghcr.io/hh-io/windfall` 的 amd64/arm64 镜像
   (根目录 `Dockerfile`,同样注入版本号)。镜像**在构建机的原生架构上交叉编译**而不是靠 QEMU
   模拟目标架构——纯 Go 关掉 CGO 就能直接出目标架构的静态二进制,快一个数量级。
 - 容器以 **uid 1000** 运行,`deploy/docker-compose.yml` 因此默认用命名卷存状态:

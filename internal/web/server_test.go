@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/history"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/history"
 )
 
 const testToken = "0123456789abcdef0123"

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/notify"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/notify"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // Duration 让 YAML 里可以直接写 "120s"、"2m" 这类可读时长。
@@ -175,7 +175,7 @@ func Default() Config {
 			DelayMax:   Duration(3 * time.Second),
 		},
 		Notify: NotifyConfig{
-			Group: "refurb-sentry", DigestThreshold: 5, Lang: string(notify.DefaultLang),
+			Group: "windfall", DigestThreshold: 5, Lang: string(notify.DefaultLang),
 			DailySummary: DefaultDailySummary, Events: append([]string(nil), DefaultEvents...),
 		},
 	}
@@ -213,7 +213,7 @@ func (c *Config) Validate() (warnings []string, err error) {
 		c.Notify.DigestThreshold = 5
 	}
 	if c.Notify.Group == "" {
-		c.Notify.Group = "refurb-sentry"
+		c.Notify.Group = "windfall"
 	}
 	// 无条件写回归一化后的值:只在非空分支里写回的话,daily_summary: " "
 	// 会以「校验通过且已关闭」的姿态离开 Validate,却在 NewRunner 里
@@ -263,7 +263,7 @@ func (c *Config) Validate() (warnings []string, err error) {
 	}
 
 	// 默认跟状态文件放在同一目录,而不是相对工作目录的 data/:systemd 单元的工作目录
-	// 是只读的 /opt/refurb-sentry,状态写在 StateDirectory 里,固定相对路径会让档案
+	// 是只读的 /opt/windfall,状态写在 StateDirectory 里,固定相对路径会让档案
 	// 每一轮都写失败;compose 挂的卷也只覆盖状态所在的那个目录。
 	if c.History.Path == "" {
 		c.History.Path = filepath.Join(filepath.Dir(c.StatePath), "history.jsonl")

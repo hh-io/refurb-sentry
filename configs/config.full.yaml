@@ -1,4 +1,4 @@
-# refurb-sentry 全量配置参考:列出每一个可配项、各家群机器人的 webhook 模板,
+# windfall 全量配置参考:列出每一个可配项、各家群机器人的 webhook 模板,
 # 以及它们背后的实测结论。上手不必从这份开始——configs/config.example.yaml 是
 # 一份十来行的最小配置,只在需要某个具体能力时回来抄对应的片段。
 #
@@ -44,7 +44,7 @@ http:
   fill_missing_memory: false
 
 notify:
-  group: refurb-sentry
+  group: windfall
   # 推送文案的语言:zh-CN(默认)或 en。只影响通知内容,日志始终是中文。
   # 商品标题的语言由抓取的地区决定,不受这里影响——
   # lang: en 配 regions: [CN] 会得到英文外壳 + 中文标题的混合体。
@@ -117,7 +117,7 @@ channels:
     sound: ""
     # 通知左侧的图标,留空则用 Bark 自带图标。
     # 必须是公网可访问的位图,iOS 不认 SVG。
-    icon: https://raw.githubusercontent.com/hh-io/refurb-sentry/main/assets/icon.png
+    icon: https://raw.githubusercontent.com/hh-io/windfall/main/assets/icon.png
 
   # 通用 webhook:改 url / headers / body 即可对接 Telegram、飞书、Server 酱等。
   # 下面是 Telegram 的写法。body 是 text/template 模板,
@@ -151,7 +151,7 @@ channels:
   # 飞书自定义机器人。安全设置请选「自定义关键词」或「IP 白名单」:
   # 「签名校验」要用密钥算 HmacSHA256 再随请求体上传 timestamp/sign,本工具不支持。
   # 选了关键词就让关键词出现在正文里,例如把下面的 {{json .Text}} 换成
-  #   {{json (printf "refurb-sentry\n%s" .Text)}}
+  #   {{json (printf "windfall\n%s" .Text)}}
   # ——推送标题是「上架 · CN mac」这种动态文本,没有恒定出现的词可依赖。
   - type: webhook
     name: feishu
@@ -201,7 +201,7 @@ channels:
 # 单条规则内各字段之间是 AND;字段内的多个候选值之间是 OR;留空的字段不作限制。
 #
 # dimensions 的可用键与取值随分类而变,用 -list-dims 查询当前实际值:
-#   go run ./cmd/refurb-sentry -config configs/config.yaml -list-dims
+#   go run ./cmd/windfall -config configs/config.yaml -list-dims
 # 初次写规则时再加 -skeleton,会在表格之后打印一段可直接粘贴到本节点下的规则骨架,
 # 里面已填好当前在售的全部取值——复制过来删到只剩想要的即可,不必手抄键名。
 rules:

@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/app"
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/history"
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/app"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/history"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // Source 是控制台读运行时状态、替换规则的对象,由 app.Runner 实现。

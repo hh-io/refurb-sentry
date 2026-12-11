@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/config"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/history"
+	"github.com/hh-io/windfall/internal/config"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/history"
 )
 
 // historyFlags 是 -history 的查询参数。多个取值用逗号分隔,之间是 OR,与规则的写法一致。

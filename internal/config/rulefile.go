@@ -10,7 +10,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/windfall/internal/filter"
 )
 
 // 本文件实现控制台的「改写规则」:只替换配置文件里那一条规则所占的文本行,其余逐字节不动。

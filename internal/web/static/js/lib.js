@@ -69,7 +69,7 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     res = await fetch(path, init);
   } catch (err) {
     if (err.name === 'AbortError') throw err;
-    throw new APIError(0, '连不上 refurb-sentry,进程可能已经退出');
+    throw new APIError(0, '连不上 windfall,进程可能已经退出');
   }
   if (res.status === 401) {
     location.href = '/login';

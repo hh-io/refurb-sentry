@@ -1,13 +1,15 @@
-# refurb-sentry
+# windfall
 
 [English](README.md) · **简体中文**
 
-[![CI](https://github.com/hh-io/refurb-sentry/actions/workflows/ci.yml/badge.svg)](https://github.com/hh-io/refurb-sentry/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/hh-io/refurb-sentry)](https://github.com/hh-io/refurb-sentry/releases/latest)
-[![Go Report Card](https://goreportcard.com/badge/github.com/hh-io/refurb-sentry)](https://goreportcard.com/report/github.com/hh-io/refurb-sentry)
+[![CI](https://github.com/hh-io/windfall/actions/workflows/ci.yml/badge.svg)](https://github.com/hh-io/windfall/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hh-io/windfall)](https://github.com/hh-io/windfall/releases/latest)
+[![Go Report Card](https://goreportcard.com/badge/github.com/hh-io/windfall)](https://goreportcard.com/report/github.com/hh-io/windfall)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 监控 Apple 官网**官方翻新产品**（Apple Certified Refurbished）的上架、降价与下架变动，按多维硬件规格精准过滤后推送到 Bark、Telegram、飞书、企业微信、钉钉等渠道。
+
+> 原名 **refurb-sentry**。从旧版升级：二进制、Docker 镜像（`ghcr.io/hh-io/windfall`）和 Homebrew cask 都改叫 `windfall`；配置与状态文件格式不变，`REFURB_*` 环境变量也沿用原名。重新拷贝 systemd 单元时注意，其中的路径已改为 `/etc/windfall` 与 `/var/lib/windfall`。
 
 单个静态二进制，守护进程常驻运行，状态原子落地为单个 JSON 文件，重启不丢记录。
 
@@ -69,32 +71,32 @@
 #### macOS（推荐 Homebrew）
 
 ```bash
-brew install --cask hh-io/tap/refurb-sentry
+brew install --cask hh-io/tap/windfall
 ```
 
-后续通过 `brew upgrade --cask refurb-sentry` 更新。二进制无 Apple 签名，cask 安装时会自动移除隔离属性（quarantine），避免被 Gatekeeper 拦截。
+后续通过 `brew upgrade --cask windfall` 更新。二进制无 Apple 签名，cask 安装时会自动移除隔离属性（quarantine），避免被 Gatekeeper 拦截。
 
 #### Linux / VPS（预编译二进制）
 
-前往 [Releases 页面](https://github.com/hh-io/refurb-sentry/releases/latest) 下载对应平台（支持 Linux/macOS 的 amd64、arm64、armv7）的 tar 包，解压即用（内含二进制、示例配置与 systemd/launchd 文件）：
+前往 [Releases 页面](https://github.com/hh-io/windfall/releases/latest) 下载对应平台（支持 Linux/macOS 的 amd64、arm64、armv7）的 tar 包，解压即用（内含二进制、示例配置与 systemd/launchd 文件）：
 
 ```bash
-tar xzf refurb-sentry_*_linux_amd64.tar.gz
+tar xzf windfall_*_linux_amd64.tar.gz
 ```
 
 #### Docker
 
-若不想在本机安装运行时，可直接运行容器镜像：`ghcr.io/hh-io/refurb-sentry`（详见 [生产部署 → Docker](#docker-compose)）。
+若不想在本机安装运行时，可直接运行容器镜像：`ghcr.io/hh-io/windfall`（详见 [生产部署 → Docker](#docker-compose)）。
 
 <details>
 <summary>源码编译安装（需 Go 1.26+）</summary>
 
 ```bash
-go install github.com/hh-io/refurb-sentry/cmd/refurb-sentry@latest
+go install github.com/hh-io/windfall/cmd/windfall@latest
 
 # 或克隆仓库构建（附带示例配置文件）
-git clone https://github.com/hh-io/refurb-sentry && cd refurb-sentry
-go build -o refurb-sentry ./cmd/refurb-sentry
+git clone https://github.com/hh-io/windfall && cd windfall
+go build -o windfall ./cmd/windfall
 ```
 </details>
 
@@ -108,15 +110,15 @@ cp configs/config.example.yaml configs/config.yaml
 export BARK_KEY=your_bark_device_key
 
 # 2. 查询当前地区和分类可用的过滤维度与真实在售值
-./refurb-sentry -config configs/config.yaml -list-dims
+./windfall -config configs/config.yaml -list-dims
 # 初次写规则时加 -skeleton，额外得到一段可直接粘贴的规则骨架
-./refurb-sentry -config configs/config.yaml -list-dims -skeleton
+./windfall -config configs/config.yaml -list-dims -skeleton
 
 # 3. 试运行一轮：在终端打印当前抓取与通知结果（不写状态文件、不触发实际推送）
-./refurb-sentry -config configs/config.yaml -once -dry-run
+./windfall -config configs/config.yaml -once -dry-run
 
 # 4. 确认无误后正式常驻运行
-./refurb-sentry -config configs/config.yaml
+./windfall -config configs/config.yaml
 ```
 
 > [!TIP]
@@ -219,7 +221,7 @@ CN/watch 在架 28（+0 / -0），命中规则 0
 不同分类在 Apple 商店呈现的维度各不相同（例如 Mac 有内存/存储容量，Watch 有表壳尺寸/材质），编写规则前建议先运行查询：
 
 ```console
-$ ./refurb-sentry -config configs/config.yaml -list-dims -skeleton
+$ ./windfall -config configs/config.yaml -list-dims -skeleton
 
 ===== CN/mac(208 件)=====
   refurbClearModel       (机型)   display, imac, macbookair, macbookneo, macbookpro, macmini, macstudio
@@ -330,7 +332,7 @@ Apple 还会在**同一个页面里混用**普通空格、不间断空格（U+00
 
 即便如此，Apple 改文案仍可能打破解析。解析失败时商品照常被追踪（芯片记为未知），
 但用到 `chips`、`min_cpu_cores`、`min_gpu_cores` 的规则会跳过它。若发现漏推，
-运行 `./refurb-sentry -config configs/config.yaml -list-dims` 看对应地区的 `chips`
+运行 `./windfall -config configs/config.yaml -list-dims` 看对应地区的 `chips`
 识别行是否还正常。
 
 ### 5. 内存维度缺失与 `fill_missing_memory`
@@ -390,7 +392,7 @@ http:
 ### 1. 查询
 
 ```console
-$ ./refurb-sentry -config configs/config.yaml -history -chip "M5 Pro" -memory 48gb -storage 1tb -nano true
+$ ./windfall -config configs/config.yaml -history -chip "M5 Pro" -memory 48gb -storage 1tb -nano true
 
 CN · 翻新 14 英寸 MacBook Pro Apple M5 Pro 芯片 (配备 15 核中央处理器和 16 核图形处理器) 和纳米纹理显示屏 - 深空黑色
   内存 48gb · 存储 1tb · 纳米纹理 · 共 3 次 · RMB 20,999 ~ RMB 21,799
@@ -563,7 +565,7 @@ web:
 | 部署方式 | 开启控制台 | 让规则可编辑 |
 |---|---|---|
 | Docker Compose | 在 `deploy/.env` 写 `REFURB_WEB_TOKEN`，取消 `docker-compose.yml` 里 `REFURB_WEB_LISTEN`、`REFURB_WEB_TOKEN` 两行与 `ports` 段的注释 | 把配置挂载换成注释里的 `../configs:/app/configs`（整个目录、去掉 `:ro`），并 `sudo chown -R 1000:1000 configs` |
-| systemd | 配置里写 `web.listen: 127.0.0.1:8120`，经 SSH 隧道访问 | 取消单元里 `ReadWritePaths=` 那行的注释，并 `chown refurb` 配置文件 |
+| systemd | 配置里写 `web.listen: 127.0.0.1:8120`，经 SSH 隧道访问 | 取消单元里 `ReadWritePaths=` 那行的注释，并 `chown windfall` 配置文件 |
 | launchd（macOS） | 配置里写 `web.listen: 127.0.0.1:8120` | 无需额外操作（配置在你自己的目录下） |
 
 配置文件不可写时，价格页的提醒条、提醒页与高级编辑都自动变成只读，并说明原因。
@@ -580,7 +582,7 @@ channels:
     device_key: ${BARK_KEY}
     server: https://api.day.app   # 自建服务请替换为自建地址
     sound: ""                     # 留空使用 Bark 默认提示音
-    icon: https://raw.githubusercontent.com/hh-io/refurb-sentry/main/assets/icon.png
+    icon: https://raw.githubusercontent.com/hh-io/windfall/main/assets/icon.png
 ```
 
 ### 2. Telegram / Discord (通用 Webhook)
@@ -614,7 +616,7 @@ channels:
 > - 若使用自定义关键词，建议将固定关键词直接拼入正文模板：
 >   ```yaml
 >   body: |
->     {"msg_type":"text","content":{"text":{{json (printf "refurb-sentry\n%s" .Text)}}}}
+>     {"msg_type":"text","content":{"text":{{json (printf "windfall\n%s" .Text)}}}}
 >   ```
 
 钉钉这里用 `text` 而非 `markdown`：钉钉渲染的是标准 markdown，单个换行不换行，
@@ -706,7 +708,7 @@ Apple 官网翻新列表页是公开发布的静态内容，响应头固定声�
 
 ### Docker Compose
 
-官方 Docker 镜像发布于 `ghcr.io/hh-io/refurb-sentry`，基于 Alpine 构建，体积仅约 17MB，原生支持 `linux/amd64` 与 `linux/arm64`。
+官方 Docker 镜像发布于 `ghcr.io/hh-io/windfall`，基于 Alpine 构建，体积仅约 17MB，原生支持 `linux/amd64` 与 `linux/arm64`。
 
 ```bash
 # 1. 准备配置文件与密钥
@@ -717,7 +719,7 @@ echo 'BARK_KEY=your_bark_key' > deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 
 # 3. 试运行一轮查看效果
-docker compose -f deploy/docker-compose.yml run --rm refurb-sentry -once -dry-run
+docker compose -f deploy/docker-compose.yml run --rm windfall -once -dry-run
 ```
 
 > [!TIP]
@@ -728,8 +730,8 @@ docker compose -f deploy/docker-compose.yml run --rm refurb-sentry -once -dry-ru
 ### launchd / systemd（常驻守护进程）
 
 仓库 `deploy/` 目录提供了编写完毕的守护进程配置文件：
-- **macOS (Mac mini 等)**：`deploy/com.refurb-sentry.plist` 放入 `~/Library/LaunchAgents/`，运行 `launchctl load ...`
-- **Linux 服务器**：`deploy/refurb-sentry.service` 放入 `/etc/systemd/system/`，运行 `systemctl enable --now refurb-sentry`
+- **macOS (Mac mini 等)**：`deploy/io.github.hh-io.windfall.plist` 放入 `~/Library/LaunchAgents/`，运行 `launchctl load ...`
+- **Linux 服务器**：`deploy/windfall.service` 放入 `/etc/systemd/system/`，运行 `systemctl enable --now windfall`
 
 进程崩溃均会自动按 30 秒退避重启；收到 `SIGTERM` 信号时会自动将内存状态完整落盘后优雅退出。
 
@@ -743,7 +745,7 @@ docker compose -f deploy/docker-compose.yml run --rm refurb-sentry -once -dry-ru
 |---|---|---|
 | Docker Compose | Docker json-file 驱动 | 仓库的 compose 已限制为 3 × 10MB，总量封顶 30MB |
 | systemd | journald | 由系统的 `journald.conf`（`SystemMaxUse` 等）统一管理，无需单独配置 |
-| launchd (macOS) | `/usr/local/var/log/refurb-sentry.log` | **launchd 不做轮转**，需自行交给 `newsyslog`，配置示例见 plist 内注释 |
+| launchd (macOS) | `/usr/local/var/log/windfall.log` | **launchd 不做轮转**，需自行交给 `newsyslog`，配置示例见 plist 内注释 |
 
 > [!IMPORTANT]
 > Docker 默认的 json-file 驱动**不限大小**，会一直增长到塞满磁盘。仓库的

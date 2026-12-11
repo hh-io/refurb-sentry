@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/apple"
-	"github.com/hh-io/refurb-sentry/internal/filter"
-	"github.com/hh-io/refurb-sentry/internal/history"
+	"github.com/hh-io/windfall/internal/apple"
+	"github.com/hh-io/windfall/internal/filter"
+	"github.com/hh-io/windfall/internal/history"
 )
 
 // historyCache 按文件大小与修改时间缓存折叠后的档案。

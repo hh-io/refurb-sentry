@@ -1,13 +1,15 @@
-# refurb-sentry
+# windfall
 
 **English** · [简体中文](README.zh-CN.md)
 
-[![CI](https://github.com/hh-io/refurb-sentry/actions/workflows/ci.yml/badge.svg)](https://github.com/hh-io/refurb-sentry/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/hh-io/refurb-sentry)](https://github.com/hh-io/refurb-sentry/releases/latest)
-[![Go Report Card](https://goreportcard.com/badge/github.com/hh-io/refurb-sentry)](https://goreportcard.com/report/github.com/hh-io/refurb-sentry)
+[![CI](https://github.com/hh-io/windfall/actions/workflows/ci.yml/badge.svg)](https://github.com/hh-io/windfall/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hh-io/windfall)](https://github.com/hh-io/windfall/releases/latest)
+[![Go Report Card](https://goreportcard.com/badge/github.com/hh-io/windfall)](https://goreportcard.com/report/github.com/hh-io/windfall)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Watches Apple's **Certified Refurbished** store for new listings, price drops, and removals, filters them by multi-dimensional hardware specs, and pushes actionable alerts to Bark, Telegram, Feishu, WeCom, DingTalk, and more.
+
+> Formerly **refurb-sentry**. Upgrading from it: the binary, Docker image (`ghcr.io/hh-io/windfall`) and Homebrew cask are now named `windfall`; config and state files are unchanged, and the `REFURB_*` environment variables keep their names. If you re-copy the systemd unit, note its paths moved to `/etc/windfall` and `/var/lib/windfall`.
 
 Single static binary, runs as a lightweight daemon, keeps state in one JSON file atomically so restarts lose nothing.
 
@@ -69,32 +71,32 @@ Single static binary, runs as a lightweight daemon, keeps state in one JSON file
 #### macOS (Recommended via Homebrew)
 
 ```bash
-brew install --cask hh-io/tap/refurb-sentry
+brew install --cask hh-io/tap/windfall
 ```
 
-Upgrade anytime with `brew upgrade --cask refurb-sentry`. The binary is not notarised by Apple; the cask automatically removes the quarantine attribute during installation to bypass Gatekeeper prompts.
+Upgrade anytime with `brew upgrade --cask windfall`. The binary is not notarised by Apple; the cask automatically removes the quarantine attribute during installation to bypass Gatekeeper prompts.
 
 #### Linux / VPS (Pre-built Binaries)
 
-Download pre-built archives from the [latest release](https://github.com/hh-io/refurb-sentry/releases/latest) (supports Linux & macOS on amd64, arm64, armv7). The archive includes the binary, example config, and systemd/launchd service units:
+Download pre-built archives from the [latest release](https://github.com/hh-io/windfall/releases/latest) (supports Linux & macOS on amd64, arm64, armv7). The archive includes the binary, example config, and systemd/launchd service units:
 
 ```bash
-tar xzf refurb-sentry_*_linux_amd64.tar.gz
+tar xzf windfall_*_linux_amd64.tar.gz
 ```
 
 #### Docker
 
-Prefer running containers? Use our official image: `ghcr.io/hh-io/refurb-sentry` (see [Production Deployment → Docker](#docker-compose)).
+Prefer running containers? Use our official image: `ghcr.io/hh-io/windfall` (see [Production Deployment → Docker](#docker-compose)).
 
 <details>
 <summary>Install from source (Requires Go 1.26+)</summary>
 
 ```bash
-go install github.com/hh-io/refurb-sentry/cmd/refurb-sentry@latest
+go install github.com/hh-io/windfall/cmd/windfall@latest
 
 # Or clone and build (includes example configuration):
-git clone https://github.com/hh-io/refurb-sentry && cd refurb-sentry
-go build -o refurb-sentry ./cmd/refurb-sentry
+git clone https://github.com/hh-io/windfall && cd windfall
+go build -o windfall ./cmd/windfall
 ```
 </details>
 
@@ -108,15 +110,15 @@ cp configs/config.example.yaml configs/config.yaml
 export BARK_KEY=your_bark_device_key
 
 # 2. Inspect available filter dimensions and active product values
-./refurb-sentry -config configs/config.yaml -list-dims
+./windfall -config configs/config.yaml -list-dims
 # Add -skeleton when writing rules for the first time, for a paste-ready starting point
-./refurb-sentry -config configs/config.yaml -list-dims -skeleton
+./windfall -config configs/config.yaml -list-dims -skeleton
 
 # 3. Dry-run one round: prints parsed notifications to stdout (no state written, no alerts sent)
-./refurb-sentry -config configs/config.yaml -once -dry-run
+./windfall -config configs/config.yaml -once -dry-run
 
 # 4. Start as a persistent daemon
-./refurb-sentry -config configs/config.yaml
+./windfall -config configs/config.yaml
 ```
 
 > [!TIP]
@@ -219,7 +221,7 @@ Last summary 09-11 09:00
 Available dimensions vary by category (e.g. `mac` has memory/capacity, `watch` has case size/material). Inspect active values directly from Apple before writing rules:
 
 ```console
-$ ./refurb-sentry -config configs/config.yaml -list-dims
+$ ./windfall -config configs/config.yaml -list-dims
 
 ===== US/mac(209 件)=====
   refurbClearModel       (Models)   display, imac, macbookair, macbookneo, macbookpro, macmini, macstudio
@@ -336,7 +338,7 @@ normalised text too, so plain ASCII spaces and hyphens are all a regex needs.
 Even so, a copy change on Apple's side can break this. When parsing fails the product
 is still tracked (chip recorded as unknown), but rules using `chips`, `min_cpu_cores`
 or `min_gpu_cores` will skip it. If notifications go missing, run
-`./refurb-sentry -config configs/config.yaml -list-dims` and check whether the `chips`
+`./windfall -config configs/config.yaml -list-dims` and check whether the `chips`
 line still looks sane.
 
 ### 5. Missing Memory Dimension and `fill_missing_memory`
@@ -421,7 +423,7 @@ every listing, price change (increases included) and delisting.
 ### 1. Querying
 
 ```console
-$ ./refurb-sentry -config configs/config.yaml -history -chip "M5 Pro" -memory 48gb -storage 1tb -nano true
+$ ./windfall -config configs/config.yaml -history -chip "M5 Pro" -memory 48gb -storage 1tb -nano true
 
 CN · 翻新 14 英寸 MacBook Pro Apple M5 Pro 芯片 (配备 15 核中央处理器和 16 核图形处理器) 和纳米纹理显示屏 - 深空黑色
   内存 48gb · 存储 1tb · 纳米纹理 · 共 3 次 · RMB 20,999 ~ RMB 21,799
@@ -624,7 +626,7 @@ Filters live in the address bar, so refreshing or bookmarking returns to the sam
 | Deployment | Enable the console | Make rules editable |
 |---|---|---|
 | Docker Compose | Put `REFURB_WEB_TOKEN` in `deploy/.env`, then uncomment the `REFURB_WEB_LISTEN` and `REFURB_WEB_TOKEN` lines and the `ports` block in `docker-compose.yml` | Swap the config mount for the commented `../configs:/app/configs` (whole directory, no `:ro`) and `sudo chown -R 1000:1000 configs` |
-| systemd | Set `web.listen: 127.0.0.1:8120` and reach it through an SSH tunnel | Uncomment the `ReadWritePaths=` line in the unit and `chown refurb` the config file |
+| systemd | Set `web.listen: 127.0.0.1:8120` and reach it through an SSH tunnel | Uncomment the `ReadWritePaths=` line in the unit and `chown windfall` the config file |
 | launchd (macOS) | Set `web.listen: 127.0.0.1:8120` | Nothing extra (the config lives in your own directory) |
 
 When the config file is not writable, the alert bar on the Prices page, the Alerts page and Advanced edit all become read-only and say why.
@@ -641,7 +643,7 @@ channels:
     device_key: ${BARK_KEY}
     server: https://api.day.app   # Point to your self-hosted instance if applicable
     sound: ""                     # Empty uses Bark's default sound
-    icon: https://raw.githubusercontent.com/hh-io/refurb-sentry/main/assets/icon.png
+    icon: https://raw.githubusercontent.com/hh-io/windfall/main/assets/icon.png
 ```
 
 ### 2. Telegram / Discord (Generic Webhook)
@@ -675,7 +677,7 @@ Ready-to-use template snippets are included in `configs/config.full.yaml`. Keep 
 > - When using custom keywords, embed your keyword directly into the message body template:
 >   ```yaml
 >   body: |
->     {"msg_type":"text","content":{"text":{{json (printf "refurb-sentry\n%s" .Text)}}}}
+>     {"msg_type":"text","content":{"text":{{json (printf "windfall\n%s" .Text)}}}}
 >   ```
 
 DingTalk uses `text` rather than `markdown` because it renders standard markdown,
@@ -772,7 +774,7 @@ Configure proxies via `http.proxy` (supports `http://`, `https://`, `socks5://`)
 
 ### Docker Compose
 
-Images are published at `ghcr.io/hh-io/refurb-sentry` for `linux/amd64` and `linux/arm64` (~17MB, Alpine-based).
+Images are published at `ghcr.io/hh-io/windfall` for `linux/amd64` and `linux/arm64` (~17MB, Alpine-based).
 
 ```bash
 # 1. Setup config and secret
@@ -783,7 +785,7 @@ echo 'BARK_KEY=your_bark_key' > deploy/.env
 docker compose -f deploy/docker-compose.yml up -d
 
 # 3. Dry-run verification
-docker compose -f deploy/docker-compose.yml run --rm refurb-sentry -once -dry-run
+docker compose -f deploy/docker-compose.yml run --rm windfall -once -dry-run
 ```
 
 > [!TIP]
@@ -794,8 +796,8 @@ docker compose -f deploy/docker-compose.yml run --rm refurb-sentry -once -dry-ru
 ### launchd / systemd (Persistent Daemons)
 
 Pre-configured service definitions are provided in `deploy/`:
-- **macOS**: Copy `deploy/com.refurb-sentry.plist` to `~/Library/LaunchAgents/` and load via `launchctl load ...`
-- **Linux**: Copy `deploy/refurb-sentry.service` to `/etc/systemd/system/` and run `systemctl enable --now refurb-sentry`
+- **macOS**: Copy `deploy/io.github.hh-io.windfall.plist` to `~/Library/LaunchAgents/` and load via `launchctl load ...`
+- **Linux**: Copy `deploy/windfall.service` to `/etc/systemd/system/` and run `systemctl enable --now windfall`
 
 Services automatically restart with a 30s backoff on crash and flush state cleanly on `SIGTERM`.
 
@@ -811,7 +813,7 @@ checking before leaving this running for months:
 |---|---|---|
 | Docker Compose | Docker json-file driver | The repo's compose caps it at 3 × 10MB (30MB total) |
 | systemd | journald | Handled system-wide by `journald.conf` (`SystemMaxUse` etc.); nothing to configure |
-| launchd (macOS) | `/usr/local/var/log/refurb-sentry.log` | **launchd does not rotate** — hand it to `newsyslog`; see the comment inside the plist |
+| launchd (macOS) | `/usr/local/var/log/windfall.log` | **launchd does not rotate** — hand it to `newsyslog`; see the comment inside the plist |
 
 > [!IMPORTANT]
 > Docker's default json-file driver is **unbounded** and will grow until the disk fills.

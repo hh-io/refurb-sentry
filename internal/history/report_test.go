@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/filter"
+	"github.com/hh-io/windfall/internal/filter"
 )
 
 func sale(pn, title string, cents int64, dims map[string]string, listed, delisted time.Time) Sale {

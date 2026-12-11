@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hh-io/refurb-sentry/internal/state"
+	"github.com/hh-io/windfall/internal/state"
 )
 
 // Lang 是推送文案的语言。只覆盖推给用户的通知内容:

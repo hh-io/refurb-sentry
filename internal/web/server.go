@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hh-io/refurb-sentry/internal/config"
+	"github.com/hh-io/windfall/internal/config"
 )
 
 //go:embed static
