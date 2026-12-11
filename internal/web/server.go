@@ -91,8 +91,12 @@ func (s *Server) Handler() http.Handler {
 	root.HandleFunc("GET /login", s.handleLoginPage)
 	root.HandleFunc("POST /login", s.handleLogin)
 	root.HandleFunc("POST /logout", s.handleLogout)
-	// 登录页要用到样式,样式不含任何数据,不必鉴权。
+	// 登录页要用到样式;Safari 打包 Web App 时会拉取 manifest 与图标,
+	// 带口令时被重定向到登录页就只能拿到一个截图。这些都不含任何数据,不必鉴权。
 	root.Handle("GET /css/", s.serveStatic())
+	root.Handle("GET /manifest.json", s.serveStatic())
+	root.Handle("GET /apple-touch-icon.png", s.serveStatic())
+	root.Handle("GET /icon-512.png", s.serveStatic())
 	root.Handle("/", s.guard(api))
 	return securityHeaders(root)
 }

@@ -224,10 +224,17 @@ darwin/linux 的 amd64、arm64、armv7 归档并发布 release。版本号通过
 - Docker 下 `.env` 只用于 compose 文件自身的 `${VAR}` 插值,**不注入容器**:
   环境变量开关必须写进 compose 的 `environment:` 段,compose 里已留了注释掉的一行。
 
-项目 logo 的源文件是 `assets/logo.svg`(墨黑 `#1D1D1F` 与橙 `#F47230`,取自控制台的 `--ink` / `--s1`)。
+项目 logo 的源文件是 `assets/logo.svg`(底板是 macOS 深色系统图标的垂直渐变 `#313131` → `#141414`,
+取自 Apple Music 等系统应用 `Assets.car` 里的 `system-dark`;前景白线与橙 `#F47230`)。
 `assets/icon.png`(推送通知图标,README 与 `config.full.yaml` 里的 Bark `icon` 指向它)是同一图形去掉圆角、
 铺满画布导出的 1024x1024 PNG——圆角交给 iOS 自己裁,自带圆角会在裁切后露出底色。
 控制台的 favicon 是 16px 下去掉上方浅色风线的简化版,内联在 `index.html` 与 `login.html`;
 页头的品牌图形不带底板、线条用 `currentColor`,深色主题下才不会糊成一块。改图形时这几处要一起动,
 两个派生版本的源文件、没选的备选方向和换 logo 的步骤都在 `assets/logo-alternates/`。
 图形里不许出现苹果或其它 Apple 商标的影子:这个项目监控的正是 Apple 的商品,撞了就是混淆。
+
+Safari「添加到程序坞」的 Web App 图标是另一套:`static/apple-touch-icon.png` 与 `icon-512.png`
+(源文件 `assets/logo-alternates/b-webapp.svg`)。它是**纯平白底 + 橙线 + 银灰副线**,刻意与主 logo 反着来——
+macOS 对单张图标只会把「纯白底」自动换成深色渐变,不会反转前景:底板带渐变或前景用黑/墨色,
+暗色下就换不了底或线条隐身进深色底里(实测)。`manifest.json` 与这两张图免鉴权(见 `server.go`),
+否则带口令时 Safari 拿到的是登录页,只会截一张图当图标。已打包的 Web App 不会跟着更新,换图要重新添加。
