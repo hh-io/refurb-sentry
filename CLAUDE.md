@@ -228,5 +228,6 @@ darwin/linux 的 amd64、arm64、armv7 归档并发布 release。版本号通过
 `assets/icon.png`(推送通知图标,README 与 `config.full.yaml` 里的 Bark `icon` 指向它)是同一图形去掉圆角、
 铺满画布导出的 1024x1024 PNG——圆角交给 iOS 自己裁,自带圆角会在裁切后露出底色。
 控制台的 favicon 是 16px 下去掉上方浅色风线的简化版,内联在 `index.html` 与 `login.html`;
-页头的品牌图形不带底板、线条用 `currentColor`,深色主题下才不会糊成一块。改图形时这几处要一起动。
+页头的品牌图形不带底板、线条用 `currentColor`,深色主题下才不会糊成一块。改图形时这几处要一起动,
+两个派生版本的源文件、没选的备选方向和换 logo 的步骤都在 `assets/logo-alternates/`。
 图形里不许出现苹果或其它 Apple 商标的影子:这个项目监控的正是 Apple 的商品,撞了就是混淆。
