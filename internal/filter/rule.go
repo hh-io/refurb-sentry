@@ -36,6 +36,10 @@ type Rule struct {
 	MinPrice   float64 `yaml:"min_price"`
 	MaxPrice   float64 `yaml:"max_price"`
 
+	// Urgent 不是匹配条件,只决定命中后怎么推:Bark 用重要警告(静音也响)并循环响铃。
+	// 留给「最想要、上架几分钟就没」的那一款——每条规则都开,等于哪条都没开。
+	Urgent bool `yaml:"urgent"`
+
 	titleRE      *regexp.Regexp
 	minCents     int64
 	maxCents     int64
@@ -103,16 +107,25 @@ func New(rules []Rule) (*Set, error) {
 
 // Match 返回商品是否命中,以及命中的规则名(用于在通知里说明为什么推给你)。
 func (s *Set) Match(p apple.Product, spec Spec) (bool, []string) {
+	ok, names, _ := s.MatchUrgent(p, spec)
+	return ok, names
+}
+
+// MatchUrgent 在 Match 之外再报告命中的规则里有没有 urgent 的。
+// 在同一次遍历里判断,而不是事后按规则名回查:规则名允许重复。
+func (s *Set) MatchUrgent(p apple.Product, spec Spec) (bool, []string, bool) {
 	if len(s.rules) == 0 {
-		return true, nil
+		return true, nil, false
 	}
 	var hit []string
+	urgent := false
 	for _, r := range s.rules {
 		if r.matches(p, spec) {
 			hit = append(hit, r.Name)
+			urgent = urgent || r.Urgent
 		}
 	}
-	return len(hit) > 0, hit
+	return len(hit) > 0, hit, urgent
 }
 
 // Empty 表示未配置任何规则,即放行全部商品。

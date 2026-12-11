@@ -278,12 +278,14 @@ func (c *Config) Validate() (warnings []string, err error) {
 			"history.enabled 为 false,history.categories 中的 %v 不会被抓取", extra))
 	}
 
+	hasBark := false
 	for i, ch := range c.Channels {
 		if !ch.IsEnabled() {
 			continue
 		}
 		switch ch.Type {
 		case "bark":
+			hasBark = true
 			if ch.DeviceKey == "" {
 				return nil, fmt.Errorf("channels[%d](bark)缺少 device_key", i)
 			}
@@ -304,6 +306,16 @@ func (c *Config) Validate() (warnings []string, err error) {
 
 	if len(c.Rules) == 0 {
 		warnings = append(warnings, "未配置任何过滤规则,将监控所选地区/分类下的全部商品")
+	}
+	// urgent 只有 Bark 会照做(webhook 只把它交给模板),没有 Bark 时开关形同虚设,
+	// 而用户正是为了「别错过」才开的它,不能让它悄悄失效。
+	if !hasBark {
+		for _, r := range c.Rules {
+			if r.Urgent {
+				warnings = append(warnings, fmt.Sprintf(
+					"规则 %q 设了 urgent,但没有启用的 bark 渠道:重要警告只有 Bark 支持,webhook 需在模板里自行使用 .Urgent", r.Name))
+			}
+		}
 	}
 	// 开了开关却没有规则用到该维度时,补齐逻辑会整个跳过——这是对的(补了也改变不了
 	// 推送结果),但沉默会让人以为在生效,等到「怎么还是漏机型」时无从下手。

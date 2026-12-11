@@ -130,8 +130,9 @@
   挪动注释)。每次改写后 `config/rulefile.go` 的 `verify` 做三重核对,另外写盘前还要过 `config.Parse`
   与 `filter.New`——后者管分类是否存在、正则是否合法,`Parse` 不管,漏掉它能写出一份下次重启就起不来的配置。
   热替换规则(`Runner.SetRules`)不会误报,理由同上一条「规则过滤在 diff 之后」。给 `filter.Rule` 加字段时,
-  `ruleKeys`、`EditableRule`、`renderRule` 要一起动,`TestEditableRuleCoversEveryRuleField` 守着前两处;
-  前端还有没有测试守着的两处:高级编辑 `rules.js` 的 `blankRule` 与表单,`spec.js` 的 `KNOWN` / `fromRule` / `describe`
+  `ruleKeys`、`EditableRule`(连同 `Rule()` 与 `decodeRule` 的互转)、`renderRule`、`internal/web/rules.go` 的 `normRule`
+  要一起动,`TestEditableRuleCoversEveryRuleField` 守着前两处,`TestNormRuleKeepsEveryField` 守着 `normRule`;
+  前端还有没有测试守着的两处:高级编辑 `rules.js` 的 `blankRule` 与表单,`spec.js` 的 `KNOWN` / `fromRule` / `toRule` / `describe`
   (`KNOWN` 里没有的字段,用了它的规则会被交给高级编辑,不会在价格页保存时丢掉——但也就没法在价格页编辑了)。
 - **SPU / SKU 是读取时推导的视图,不落盘**(`internal/catalog`):不改 `State`、不升 `stateVersion`、档案不迁移,
   归类判据日后修正了,旧数据跟着修正。SPU =「机型 + 屏幕尺寸」;**SKU 的键是「归一化标题 + 全部维度」,

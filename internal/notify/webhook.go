@@ -104,6 +104,9 @@ type TemplateData struct {
 	URL   string
 	Group string
 	Text  string
+	// Urgent 是消息级的:摘要里任一事件命中 urgent 规则即为真。
+	// 它遮蔽了内嵌首条事件的同名字段,逐条判断请在 range .Events 里取。
+	Urgent bool
 
 	Count  int
 	Events []EventView
@@ -116,7 +119,7 @@ type TemplateData struct {
 func buildTemplateData(m Message) TemplateData {
 	d := TemplateData{
 		Title: m.Title, Body: m.Body, URL: m.URL, Group: m.Group,
-		Text: m.Text(), Count: len(m.Events), Events: m.Events,
+		Text: m.Text(), Urgent: m.Urgent, Count: len(m.Events), Events: m.Events,
 	}
 	if len(m.Events) > 0 {
 		d.EventView = m.Events[0]

@@ -12,7 +12,7 @@ function blankRule(categories) {
   return {
     name: '', regions: [], categories: categories.length === 1 ? [...categories] : [],
     dimensions: [], chips: [], min_cpu_cores: 0, min_gpu_cores: 0, min_memory_gb: 0, min_storage_gb: 0,
-    title_match: '', min_price: 0, max_price: 0,
+    title_match: '', min_price: 0, max_price: 0, urgent: false,
   };
 }
 
@@ -341,7 +341,13 @@ export function mount(view, { params }) {
       num('min_memory_gb', '内存下限(GB)', '不限'),
       num('min_storage_gb', '存储下限(GB,1TB 填 1024)', '不限'),
       h('div', { class: 'field wide' }, h('label', { class: 'lbl', for: 'rule-title', text: '标题正则' }), title,
-        h('span', { class: 'hint', text: '维度里没有的信息(颜色文案、表带)只能靠标题。跑在归一化后的标题上,空白建议写成 \\s*。' })));
+        h('span', { class: 'hint', text: '维度里没有的信息(颜色文案、表带)只能靠标题。跑在归一化后的标题上,空白建议写成 \\s*。' })),
+      h('div', { class: 'field wide' }, h('span', { class: 'lbl', text: '推送方式' }),
+        h('div', { class: 'opts' }, h('button', {
+          class: 'opt', type: 'button', 'aria-pressed': String(Boolean(d.urgent)), 'data-fid': 'urgent',
+          onclick: () => edit((x) => { x.urgent = !x.urgent; }),
+        }, '重要警告')),
+        h('span', { class: 'hint', text: '命中时 Bark 静音也会响,铃声循环 30 秒。留给最想要的那一款,需在 Bark App 里授予重要警告权限。' })));
   }
 
   function deleteSection() {

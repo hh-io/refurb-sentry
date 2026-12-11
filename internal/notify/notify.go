@@ -19,6 +19,10 @@ type Message struct {
 	URL   string
 	Group string
 
+	// Urgent 表示消息里有命中 urgent 规则的事件。摘要里只要有一条就整条加急:
+	// 拆出来单独推会打乱「超过阈值就合并」的约定。
+	Urgent bool
+
 	// Events 是逐条事件的展示数据,供 webhook 模板自行拼装格式。
 	// 摘要消息里含全部事件,单条消息里只有一条。
 	Events []EventView
@@ -43,7 +47,8 @@ type EventView struct {
 	OldPrice      string
 	OldPriceCents int64
 
-	Rules []string
+	Rules  []string
+	Urgent bool
 }
 
 // Text 是 Title/Body/URL 的合并纯文本,供只接受单一文本字段的渠道使用。
@@ -133,6 +138,7 @@ func (r *Renderer) view(ev state.Event) EventView {
 		Price:        p.DisplayPrice(),
 		PriceCents:   p.PriceCents,
 		Rules:        ev.Rules,
+		Urgent:       ev.Urgent,
 	}
 	if ev.Kind == state.EventPriceDrop {
 		v.OldPriceCents = ev.OldPriceCents
@@ -176,6 +182,7 @@ func (r *Renderer) Event(ev state.Event) Message {
 		Body:   b.String(),
 		URL:    p.URL,
 		Group:  r.group,
+		Urgent: ev.Urgent,
 		Events: []EventView{r.view(ev)},
 	}
 }
@@ -200,8 +207,10 @@ func (r *Renderer) Digest(evs []state.Event) Message {
 	const maxLines = 12
 	var b strings.Builder
 	views := make([]EventView, 0, len(evs))
+	urgent := false
 	for i, ev := range evs {
 		views = append(views, r.view(ev))
+		urgent = urgent || ev.Urgent
 		if i > maxLines {
 			continue
 		}
@@ -229,6 +238,7 @@ func (r *Renderer) Digest(evs []state.Event) Message {
 		Body:   strings.TrimRight(b.String(), "\n"),
 		URL:    url,
 		Group:  r.group,
+		Urgent: urgent,
 		Events: views,
 	}
 }

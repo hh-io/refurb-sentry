@@ -300,6 +300,7 @@ rules:
 | `title_match` | regex | 正则匹配**归一化后**的标题（自动兼容各类连字符与空格） |
 | `min_price` | number | 价格下限（含），`0` 表示不限 |
 | `max_price` | number | 价格上限（含），`0` 表示不限 |
+| `urgent` | bool | 不是匹配条件：命中时 Bark 改用重要警告（静音、专注模式下也会响），铃声循环 30 秒。留给最想要的那一款；需在 Bark App 里授予重要警告权限，否则降级为普通通知。webhook 只在模板里拿到 `.Urgent` |
 
 **匹配逻辑**：
 - 规则之间为 **OR**（命中任意一条规则即发送推送）；
@@ -637,7 +638,7 @@ Server 酱收的是表单而非 JSON，所以要显式覆盖 `Content-Type`，�
 
 ### 4. 模板可用变量速查
 
-- **消息级变量**：`.Title`（标题）、`.Body`（正文）、`.URL`（链接）、`.Group`（分组）、`.Text`（完整合成文本）、`.Count`（总数）、`.Events`（本轮全部事件）。
+- **消息级变量**：`.Title`（标题）、`.Body`（正文）、`.URL`（链接）、`.Group`（分组）、`.Text`（完整合成文本）、`.Count`（总数）、`.Events`（本轮全部事件）、`.Urgent`（任一事件命中 `urgent` 规则即为真，会遮蔽首条事件的同名字段）。
 - **商品级变量**（顶层默认取首条事件，`.Events` 中每项均包含）：
   - `.Kind`：事件枚举（`listed` / `price_drop` / `delisted`，语言中立），模板可据此自行决定用哪种语言的措辞，不受 `notify.lang` 约束
   - `.KindLabel`：`.Kind` 已本地化的形式（如 `上架` / `降价` / `下架`）
@@ -645,6 +646,7 @@ Server 酱收的是表单而非 JSON，所以要显式覆盖 `Content-Type`，�
   - `.Currency`：货币代码（如 `CNY`），不是符号；`.Price` 是格式化后的展示价，`.PriceCents` 是整数分值，便于比较与运算
   - `.OldPrice`、`.OldPriceCents`：**仅在 `price_drop` 事件上有值**，且是本工具上一轮记录的价格。Apple 页面拿不到官方原价，所以它不是官方标价
   - `.Rules`：本商品命中的规则名列表
+  - `.Urgent`：本商品是否命中了 `urgent: true` 的规则
 
 `.Events` 里装的是本轮**全部**事件（含摘要），模板可以据此自己排版列表，而不必复用内置正文：
 

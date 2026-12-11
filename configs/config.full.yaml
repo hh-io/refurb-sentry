@@ -218,6 +218,9 @@ rules:
     min_memory_gb: 24
     min_storage_gb: 1024
     max_price: 20000
+    # 不是匹配条件:命中时 Bark 改用重要警告(静音也响)并循环响铃 30 秒,
+    # 需在 Bark App 里授予重要警告权限。留给最想要的那一款,每条都开等于都没开。
+    # urgent: true
 
   - name: Mac mini 捡漏
     regions: [CN]

@@ -43,6 +43,7 @@ type EditableRule struct {
 	TitleMatch   string            `json:"title_match"`
 	MinPrice     float64           `json:"min_price"`
 	MaxPrice     float64           `json:"max_price"`
+	Urgent       bool              `json:"urgent"`
 }
 
 // Rule 转成规则引擎的形态。
@@ -52,6 +53,7 @@ func (e EditableRule) Rule() filter.Rule {
 		MinCPUCores: e.MinCPUCores, MinGPUCores: e.MinGPUCores,
 		MinMemoryGB: e.MinMemoryGB, MinStorageGB: e.MinStorageGB,
 		TitleMatch: e.TitleMatch, MinPrice: e.MinPrice, MaxPrice: e.MaxPrice,
+		Urgent: e.Urgent,
 	}
 	if len(e.Dimensions) > 0 {
 		r.Dimensions = make(map[string][]string, len(e.Dimensions))
@@ -147,7 +149,7 @@ type RuleFile struct {
 var ruleKeys = map[string]bool{
 	"name": true, "regions": true, "categories": true, "dimensions": true, "chips": true,
 	"min_cpu_cores": true, "min_gpu_cores": true, "min_memory_gb": true, "min_storage_gb": true,
-	"title_match": true, "min_price": true, "max_price": true,
+	"title_match": true, "min_price": true, "max_price": true, "urgent": true,
 }
 
 // ParseRuleFile 解析配置内容,定位 rules 段。
@@ -236,6 +238,7 @@ func decodeRule(item *yaml.Node) (EditableRule, error) {
 		MinCPUCores: r.MinCPUCores, MinGPUCores: r.MinGPUCores,
 		MinMemoryGB: r.MinMemoryGB, MinStorageGB: r.MinStorageGB,
 		TitleMatch: r.TitleMatch, MinPrice: r.MinPrice, MaxPrice: r.MaxPrice,
+		Urgent: r.Urgent,
 	}
 	for i := 0; i+1 < len(item.Content); i += 2 {
 		if item.Content[i].Value != "dimensions" {
@@ -666,6 +669,9 @@ func renderRule(r EditableRule, dash int) ([]renderedLine, error) {
 	}
 	if r.MaxPrice > 0 {
 		add("max_price", field+"max_price: "+strconv.FormatFloat(r.MaxPrice, 'f', -1, 64))
+	}
+	if r.Urgent {
+		add("urgent", field+"urgent: true")
 	}
 	return out, nil
 }

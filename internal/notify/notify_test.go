@@ -161,6 +161,53 @@ func TestBarkOmitsEmptyOptionalFields(t *testing.T) {
 	}
 }
 
+// 加急只给命中 urgent 规则的事件:普通事件带上 level 会让每一条都穿透静音。
+func TestBarkUrgentLevel(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = nil
+		json.NewDecoder(r.Body).Decode(&got)
+		w.Write([]byte(`{"code":200,"message":"success"}`))
+	}))
+	defer srv.Close()
+	b, err := NewBark(BarkOptions{Server: srv.URL, DeviceKey: "kkk"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := b.Send(context.Background(), zhRenderer().Event(sampleEvent(state.EventListed))); err != nil {
+		t.Fatalf("推送失败: %v", err)
+	}
+	for _, k := range []string{"level", "call"} {
+		if _, ok := got[k]; ok {
+			t.Errorf("普通事件不应带 %s: %+v", k, got)
+		}
+	}
+
+	ev := sampleEvent(state.EventListed)
+	ev.Urgent = true
+	if err := b.Send(context.Background(), zhRenderer().Event(ev)); err != nil {
+		t.Fatalf("推送失败: %v", err)
+	}
+	if got["level"] != "critical" || got["call"] != "1" {
+		t.Errorf("加急事件应为 level=critical、call=\"1\"(官方文档要求字符串): %+v", got)
+	}
+}
+
+// 摘要里只要有一条加急事件,整条摘要就加急。
+func TestDigestUrgentIfAnyEvent(t *testing.T) {
+	r := zhRenderer()
+	evs := []state.Event{sampleEvent(state.EventListed), sampleEvent(state.EventPriceDrop)}
+	if r.Digest(evs).Urgent {
+		t.Fatal("没有加急事件的摘要不应加急")
+	}
+	evs[1].Urgent = true
+	m := r.Digest(evs)
+	if !m.Urgent || !m.Events[1].Urgent || m.Events[0].Urgent {
+		t.Fatalf("摘要应加急,且逐条的 Urgent 各自保留: %+v", m)
+	}
+}
+
 // Bark 参数有误时可能返回 200 但带非零业务码。
 func TestBarkBusinessError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

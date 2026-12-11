@@ -64,7 +64,8 @@ export function hasConds(c) {
 }
 
 // toRule 把提醒条件写成规则。只监控一个地区时不写 regions:以后在配置里加地区,规则不必跟着改。
-export function toRule({ name, region, category, model, conds, multiRegion }) {
+// urgent 不是提醒条件,价格页不提供开关(在高级编辑里设),这里只负责编辑已有规则时原样带回去。
+export function toRule({ name, region, category, model, conds, multiRegion, urgent = false }) {
   const dims = [{ key: K.model, values: [model] }];
   if (conds.sizes.length) dims.push({ key: K.size, values: [...conds.sizes] });
   for (const [k, vs] of Object.entries(conds.dims)) if (vs.length) dims.push({ key: k, values: [...vs] });
@@ -77,6 +78,7 @@ export function toRule({ name, region, category, model, conds, multiRegion }) {
     min_cpu_cores: conds.cpu, min_gpu_cores: conds.gpu,
     min_memory_gb: conds.mem, min_storage_gb: conds.sto,
     title_match: '', min_price: 0, max_price: conds.maxPrice,
+    urgent,
   };
 }
 
@@ -86,7 +88,7 @@ export function toRule({ name, region, category, model, conds, multiRegion }) {
 // KNOWN 是 fromRule 读得懂的规则字段。规则引擎日后加了字段而这里没跟上时,用了新字段的规则
 // 会被交给高级编辑,而不是在价格页上保存时把那个条件悄悄丢掉。
 const KNOWN = new Set(['name', 'regions', 'categories', 'dimensions', 'chips', 'min_cpu_cores', 'min_gpu_cores',
-  'min_memory_gb', 'min_storage_gb', 'title_match', 'min_price', 'max_price']);
+  'min_memory_gb', 'min_storage_gb', 'title_match', 'min_price', 'max_price', 'urgent']);
 const isSet = (v) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 
 export function fromRule(rule, regions) {
@@ -126,7 +128,7 @@ export function fromRule(rule, regions) {
       conds.dims[d.key] = [...d.values];
     }
   }
-  return { ok: true, region, category: rule.categories[0], model: model.values[0], conds, notes };
+  return { ok: true, region, category: rule.categories[0], model: model.values[0], conds, notes, urgent: Boolean(rule.urgent) };
 }
 
 // describe 把规则写成一组可读的短语,提醒页的卡片用。legend 把维度键翻成上游给的中文名。
@@ -152,5 +154,6 @@ export function describe(rule, { modelLabel, legend, symbol }) {
   else if (rule.max_price) out.push(`价格 ≤ ${symbol}${rule.max_price.toLocaleString('en-US')}`);
   else if (rule.min_price) out.push(`价格 ≥ ${symbol}${rule.min_price.toLocaleString('en-US')}`);
   if (rule.title_match) out.push(`标题匹配 /${rule.title_match}/`);
+  if (rule.urgent) out.push('重要警告推送');
   return out;
 }

@@ -110,6 +110,8 @@ type Event struct {
 	OldPriceCents int64
 	// Rules 是命中的规则名,用于在通知里说明推送原因。
 	Rules []string
+	// Urgent 表示命中的规则里有 urgent 的,渠道据此提高提醒级别。
+	Urgent bool
 }
 
 // IsBootstrapped 表示该地区/分类是否已建立过基线。

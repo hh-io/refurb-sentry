@@ -139,6 +139,23 @@ func TestMultipleRulesReportNames(t *testing.T) {
 	}
 }
 
+// urgent 只要命中的规则里有一条就成立;同名的另一条规则命中不能把它带上。
+func TestMatchUrgent(t *testing.T) {
+	s := mustSet(t, []Rule{
+		{Name: "MBP", Dimensions: map[string][]string{"refurbClearModel": {"macbookpro"}}},
+		{Name: "加急", Urgent: true, Dimensions: map[string][]string{"tsMemorySize": {"24gb"}}},
+		{Name: "MBP", Urgent: true, MinPrice: 90000},
+	})
+	p := mbp()
+	if ok, names, urgent := s.MatchUrgent(p, ParseSpec(p.Title)); !ok || !urgent || len(names) != 2 {
+		t.Fatalf("命中了 urgent 规则应加急,实际 ok=%v names=%v urgent=%v", ok, names, urgent)
+	}
+	p.Dimensions["tsMemorySize"] = "16gb"
+	if ok, _, urgent := s.MatchUrgent(p, ParseSpec(p.Title)); !ok || urgent {
+		t.Fatalf("只命中普通规则不应加急,即使有同名的 urgent 规则,实际 ok=%v urgent=%v", ok, urgent)
+	}
+}
+
 func TestInvalidRulesRejected(t *testing.T) {
 	cases := []struct {
 		name string

@@ -174,6 +174,7 @@ func normRule(r filter.Rule) filter.Rule {
 	out := filter.Rule{
 		Name: r.Name, TitleMatch: r.TitleMatch, MinCPUCores: r.MinCPUCores, MinGPUCores: r.MinGPUCores,
 		MinMemoryGB: r.MinMemoryGB, MinStorageGB: r.MinStorageGB, MinPrice: r.MinPrice, MaxPrice: r.MaxPrice,
+		Urgent: r.Urgent,
 	}
 	if len(r.Regions) > 0 {
 		out.Regions = r.Regions

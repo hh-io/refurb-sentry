@@ -82,6 +82,7 @@ export function mount(view, { meta, params, setParams }) {
     name: '',
     edit: params.has('edit') ? Number(params.get('edit')) : null,
     notes: [],
+    urgent: false,
     editRule: '',
     open: false,
     expand: false,
@@ -164,6 +165,7 @@ export function mount(view, { meta, params, setParams }) {
     st.model = `${parsed.region}/${parsed.category}|${parsed.model}`;
     st.conds = parsed.conds;
     st.notes = parsed.notes;
+    st.urgent = parsed.urgent;
     st.name = r.rule.name;
     st.editRule = JSON.stringify(r.rule);
   }
@@ -187,6 +189,7 @@ export function mount(view, { meta, params, setParams }) {
     st.name = '';
     st.edit = null;
     st.notes = [];
+    st.urgent = false;
     st.editRule = '';
     st.open = false;
     st.expand = false;
@@ -751,7 +754,7 @@ export function mount(view, { meta, params, setParams }) {
   function buildRule() {
     return toRule({
       name: st.name.trim() || autoName(), region: model.region, category: model.category, model: model.model,
-      conds: st.conds, multiRegion: meta.regions.length > 1,
+      conds: st.conds, multiRegion: meta.regions.length > 1, urgent: st.urgent,
     });
   }
 

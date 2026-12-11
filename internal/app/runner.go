@@ -643,11 +643,12 @@ func (r *Runner) dispatch(ctx context.Context, events []state.Event) ([]state.Ev
 			continue
 		}
 		spec := filter.ParseSpec(ev.Product.Title)
-		ok, names := r.ruleSet().Match(ev.Product, spec)
+		ok, names, urgent := r.ruleSet().MatchUrgent(ev.Product, spec)
 		if !ok {
 			continue
 		}
 		ev.Rules = names
+		ev.Urgent = urgent
 		matched = append(matched, ev)
 	}
 

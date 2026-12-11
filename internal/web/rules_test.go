@@ -275,6 +275,8 @@ func TestNormRuleKeepsEveryField(t *testing.T) {
 			f.SetInt(1)
 		case reflect.Float64:
 			f.SetFloat(1)
+		case reflect.Bool:
+			f.SetBool(true)
 		case reflect.Slice:
 			f.Set(reflect.ValueOf([]string{"x"}))
 		case reflect.Map:

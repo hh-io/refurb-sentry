@@ -293,6 +293,25 @@ func TestFillMissingMemoryWithoutMemoryRuleWarns(t *testing.T) {
 
 // 档案默认开启,且默认与状态文件同目录:systemd 单元的工作目录只读,
 // 固定写相对路径 data/ 会让档案每轮写失败。
+func TestUrgentWithoutBarkWarns(t *testing.T) {
+	rules := "rules:\n  - name: 最想要\n    urgent: true\n"
+	_, warnings, err := Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\n"+rules))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasWarning(warnings, "urgent") {
+		t.Errorf("没有 bark 渠道时应警告 urgent 不起作用,实际警告:%v", warnings)
+	}
+	bark := "channels:\n  - type: bark\n    device_key: k\n"
+	_, warnings, err = Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\n"+bark+rules))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hasWarning(warnings, "urgent") {
+		t.Errorf("有 bark 渠道时不该警告,实际警告:%v", warnings)
+	}
+}
+
 func TestHistoryDefaults(t *testing.T) {
 	cfg, warnings, err := Load(writeConfig(t, "regions: [CN]\ncategories: [mac]\nstate_path: /var/lib/refurb-sentry/state.json\n"))
 	if err != nil {

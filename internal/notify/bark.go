@@ -15,7 +15,8 @@ import (
 const DefaultBarkServer = "https://api.day.app"
 
 // Bark 走 Bark 的 V2 REST 接口:POST {server}/push,JSON 提交。
-// 字段名依据官方 API V2 文档(device_key / title / body / url / group / sound / icon / isArchive)。
+// 字段名依据官方 API V2 文档(device_key / title / body / url / group / sound / icon / isArchive /
+// level / call)。
 type Bark struct {
 	name      string
 	server    string
@@ -80,6 +81,14 @@ func (b *Bark) Send(ctx context.Context, m Message) error {
 	}
 	if b.icon != "" {
 		payload["icon"] = b.icon
+	}
+	if m.Urgent {
+		// critical 在静音与专注模式下也会响,call 让铃声循环 30 秒:
+		// urgent 规则等的是上架几分钟就没的那一款,响一声被勿扰压住就错过了。
+		// App 没授予重要警告权限时 Bark 会降级成普通通知,不会推送失败。
+		// volume 不传,用 Bark 的默认值 5。
+		payload["level"] = "critical"
+		payload["call"] = "1"
 	}
 
 	body, err := json.Marshal(payload)

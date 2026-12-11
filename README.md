@@ -300,6 +300,7 @@ rules:
 | `title_match` | regex | Regular expression matched against **normalised** title text |
 | `min_price` | number | Lower price limit (inclusive); `0` means no limit |
 | `max_price` | number | Upper price limit (inclusive); `0` means no limit |
+| `urgent` | bool | Not a condition: on a match, Bark sends a critical alert (rings even when muted or in Focus) and loops the ringtone for 30 seconds. Meant for the one model you want most; grant Bark the critical alert permission, otherwise it falls back to a normal notification. Webhooks only get `.Urgent` in their template |
 
 **Evaluation Semantics**:
 - Rules are joined by **OR** (matching any rule triggers notification).
@@ -700,7 +701,7 @@ between `sctp` and `t` in the SendKey.
 
 ### 4. Template Variables Reference
 
-- **Message-level**: `.Title`, `.Body`, `.URL`, `.Group`, `.Text` (full text), `.Count`, `.Events` (every event in the round).
+- **Message-level**: `.Title`, `.Body`, `.URL`, `.Group`, `.Text` (full text), `.Count`, `.Events` (every event in the round), `.Urgent` (true if any event matched an `urgent` rule; it shadows the first event's field of the same name).
 - **Product-level** (top-level fields reflect the first event; also available on each item in `.Events`):
   - `.Kind`: Event kind enum (`listed` / `price_drop` / `delisted`, locale-neutral), so a template can pick its own wording in any language regardless of `notify.lang`.
   - `.KindLabel`: the localised form of `.Kind` (`Listed`, `Price drop`, `Delisted`).
@@ -708,6 +709,7 @@ between `sctp` and `t` in the SendKey.
   - `.Currency`: ISO code, e.g. `USD` — not the symbol. `.Price` is formatted for display; `.PriceCents` is the integer, for arithmetic or comparisons.
   - `.OldPrice`, `.OldPriceCents`: **set only on `price_drop` events**, and they hold the price this tool last saw. Apple never exposes a list price, so this is not an official MSRP.
   - `.Rules`: names of the rules this product matched.
+  - `.Urgent`: whether this product matched a rule with `urgent: true`.
 
 `.Events` carries **every** event in the round, digests included, so a template can lay
 out its own list instead of reusing the built-in body:
