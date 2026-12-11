@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" width="72" alt="windfall logo">
+
 # windfall
 
 **English** · [简体中文](README.zh-CN.md)

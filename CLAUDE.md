@@ -224,5 +224,9 @@ darwin/linux 的 amd64、arm64、armv7 归档并发布 release。版本号通过
 - Docker 下 `.env` 只用于 compose 文件自身的 `${VAR}` 插值,**不注入容器**:
   环境变量开关必须写进 compose 的 `environment:` 段,compose 里已留了注释掉的一行。
 
-`assets/icon.png`(推送通知图标)采用 macOSicons 上的 Apple Store 图标
-(https://macosicons.com/?icon=ijSPtRVRMC),规格为原始 1024x1024 PNG。
+项目 logo 的源文件是 `assets/logo.svg`(墨黑 `#1D1D1F` 与橙 `#F47230`,取自控制台的 `--ink` / `--s1`)。
+`assets/icon.png`(推送通知图标,README 与 `config.full.yaml` 里的 Bark `icon` 指向它)是同一图形去掉圆角、
+铺满画布导出的 1024x1024 PNG——圆角交给 iOS 自己裁,自带圆角会在裁切后露出底色。
+控制台的 favicon 是 16px 下去掉上方浅色风线的简化版,内联在 `index.html` 与 `login.html`;
+页头的品牌图形不带底板、线条用 `currentColor`,深色主题下才不会糊成一块。改图形时这几处要一起动。
+图形里不许出现苹果或其它 Apple 商标的影子:这个项目监控的正是 Apple 的商品,撞了就是混淆。
