@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 纯白底且不加渐变/半透明填充:macOS IconServices 会在深色模式下自动把白底换成系统深色渐变底 -->
+  <rect width="64" height="64" fill="#ffffff"/>
+  <!-- 图形缩进中心 80% 安全区,同一张图同时满足 any 与 maskable -->
+  <g transform="translate(32 32) scale(.86) translate(-32 -33)">
+    <path d="M20 15H38" stroke="#8E8E93" stroke-width="5" stroke-linecap="round"/>
+    <path d="M13 26H30Q36 26 39 32L43.5 41" fill="none" stroke="#F47230" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="48.5" cy="50.5" r="4.5" fill="#F47230"/>
+  </g>
+</svg>

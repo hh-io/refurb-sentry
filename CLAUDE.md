@@ -233,8 +233,10 @@ darwin/linux 的 amd64、arm64、armv7 归档并发布 release。版本号通过
 两个派生版本的源文件、没选的备选方向和换 logo 的步骤都在 `assets/logo-alternates/`。
 图形里不许出现苹果或其它 Apple 商标的影子:这个项目监控的正是 Apple 的商品,撞了就是混淆。
 
-Safari「添加到程序坞」的 Web App 图标是另一套:`static/apple-touch-icon.png` 与 `icon-512.png`
-(源文件 `assets/logo-alternates/b-webapp.svg`)。它是**纯平白底 + 橙线 + 银灰副线**,刻意与主 logo 反着来——
-macOS 对单张图标只会把「纯白底」自动换成深色渐变,不会反转前景:底板带渐变或前景用黑/墨色,
-暗色下就换不了底或线条隐身进深色底里(实测)。`manifest.json` 与这两张图免鉴权(见 `server.go`),
-否则带口令时 Safari 拿到的是登录页,只会截一张图当图标。已打包的 Web App 不会跟着更新,换图要重新添加。
+Safari「添加到程序坞」的 Web App 图标是另一套:`static/icon.svg`(源文件)与由它导出的 `icon-512.png`,
+只经 `manifest.json` 提供,**不要另放 `apple-touch-icon`**(两处各维护一份,Safari 还可能优先抓低清的那张)。
+它是**纯平白底 + 橙线 + 银灰副线**,刻意与主 logo 反着来——macOS 对单张图标只会把「纯白底」
+自动换成深色渐变,不会反转前景:底板带渐变或半透明填充、前景用黑/墨色,暗色下就换不了底或线条隐身(实测)。
+同一张图同时标 any 与 maskable,图形必须留在中心 80% 安全区内。`manifest.json`、`icon.svg` 与 `icon-512.png`
+免鉴权(见 `server.go`),否则带口令时 Safari 拿到的是登录页,只会截一张图当图标。
+已打包的 Web App 只存一张图、不会跟着更新,换图要删掉重新添加。

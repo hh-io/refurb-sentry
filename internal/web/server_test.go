@@ -81,7 +81,7 @@ func TestTokenRequired(t *testing.T) {
 		t.Errorf("样式表应当免鉴权,得到 %d", got)
 	}
 	// Web App 打包时拉取的 manifest 与图标同理,被挡到登录页就拿不到图标。
-	for _, p := range []string{"/manifest.json", "/apple-touch-icon.png", "/icon-512.png"} {
+	for _, p := range []string{"/manifest.json", "/icon-512.png", "/icon.svg"} {
 		if got := get(t, s, p).Code; got != http.StatusOK {
 			t.Errorf("%s 应当免鉴权,得到 %d", p, got)
 		}
