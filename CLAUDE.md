@@ -123,6 +123,10 @@
 - **控制台鉴权两种模式,见 `internal/web/auth.go`**:监听非回环地址必须配 `web.token`(`Validate` 拒绝启动,
   不是 warning——控制台能改写配置);没配口令时只认 Host 为回环地址的请求,挡 DNS 重绑定。
   容器里只能监听 0.0.0.0,所以 Docker 部署必配口令,程序分辨不出宿主机只映射到了 127.0.0.1。
+  口令比对只有 `checkToken` 一个入口(表单与 Bearer 共用),经 `limiter.go` 的**全局**失败限额:先扣额度再比对,
+  额度用完时连正确口令也不比对。Cookie 存的是口令的 HMAC(`sessionValue`)而不是原文,所以不经过限额——
+  攻击者耗尽额度时已登录的浏览器照常可用。不要改成按 IP 分桶(反代后退化成全局,信 X-Forwarded-For 等于没限),
+  也不要让新的鉴权入口绕开 `checkToken`。
 - 控制台读运行状态只经 `Runner.Snapshot()`:里面的 `State` 是每轮结束时发布的深拷贝,
   控制台的 goroutine 绝不能碰 `Runner.st` 本身——它在监控循环里被 `Apply` 原地改写。
   运行状态页的数字与日报同一口径(只归档的分类不计入变动与命中),「最近变动」取自历史档案而不是另记一份。
@@ -168,6 +172,7 @@
 | 日志行格式 | `internal/web/logbuf.go` 按固定列宽从行首切出时间与级别(改了列宽,控制台日志页的级别筛选会静默失效,`TestLogBufferParsesConsoleLines` 会红);稳态体积估算(**每行约 40 字节、一年约 10MB**)出现在两版 README、`deploy/docker-compose.yml` 与 `deploy/io.github.hh-io.windfall.plist` 的注释里——这四处的读者都要就地看到这个数。曾经 README 写 25MB 而 compose 写 50MB,谁都不知道该信哪个 |
 | 参数、规则字段、地区/分类、行为约束 | `README.md`(英)与 `README.zh-CN.md`(中)内容对等、顶部互链。只改一版会留下一份静默过期的文档 |
 | 空结果阈值 `emptyStreakThreshold`(`internal/state/state.go`) | 控制台 `internal/web/status.go` 的「空结果 N/3」与 `static/js/overview.js` 抓取范围卡片底部的说明都写死了 3,两版 README 的运行状态说明也写着 n/3。改了阈值不会报错,只会让控制台显示错的分母 |
+| 口令限额 `loginBurst` / `loginRefill`(`internal/web/limiter.go`) | 两版 README「对外访问」一节写着「连错 10 次、每 30 秒恢复一次」;登录页的剩余秒数取自限额本身,不用改 |
 | 新增地区 | `internal/apple/regions.go` 加一行(启动校验会验证可用性);`.github/ISSUE_TEMPLATE/spec_parse.yml` 的地区下拉是**手抄清单**,漏了不报错,只会让新地区的用户提不了规格解析 issue;新语种要抓真实标题补进 `TestParseSpecNanoTexture`,纳米纹理的写法认不出来同样不报错;新货币还要补 `internal/apple/model.go` 的符号表,否则展示退化成 "XXX 999" |
 
 配置示例分两份:`configs/config.example.yaml` 是十来行的**最小配置**(README 快速开始、

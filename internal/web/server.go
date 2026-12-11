@@ -41,6 +41,8 @@ type Server struct {
 	log     *slog.Logger
 	version string
 	token   string
+	session string       // Cookie 的值,见 sessionValue
+	guesses *failLimiter // 口令猜测的限额,见 limiter.go
 	history *historyCache
 	static  http.Handler
 	src     Source
@@ -57,9 +59,16 @@ func New(opt Options) *Server {
 		// 目录名写在 go:embed 指令里,编译期就已确定,走到这里只可能是代码写错了。
 		panic(err)
 	}
+	token := opt.Config.Web.Token
+	session := ""
+	if token != "" {
+		session = sessionValue(token)
+	}
 	return &Server{
 		cfg: opt.Config, log: opt.Logger, version: opt.Version,
-		token:   opt.Config.Web.Token,
+		token:   token,
+		session: session,
+		guesses: newFailLimiter(),
 		history: &historyCache{path: opt.Config.History.Path},
 		static:  http.FileServerFS(sub),
 		src:     opt.Source,

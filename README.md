@@ -548,6 +548,10 @@ Setting `REFURB_WEB_LISTEN=""` explicitly disables it. The console only starts i
   On a server, use an SSH tunnel: `ssh -L 8120:127.0.0.1:8120 your-server`, then open `http://127.0.0.1:8120` locally.
 - **Remote access**: a non-loopback address (including `0.0.0.0` and `:8120`) **requires** `web.token`, otherwise the process refuses to start.
   Enter the token once in the browser and stay signed in for 30 days; scripts can send `Authorization: Bearer <token>`.
+  Wrong tokens are rate-limited: the login form and Bearer share one global budget of 10 consecutive failures, then one attempt every 30 seconds
+  (both return 429 / "try again in N seconds" while paused, even for the right token, and each failure is logged as a WARN with the client address).
+  Browsers that are already signed in are unaffected, because the cookie holds a value derived from the token rather than the token itself —
+  which also means cookies issued by older versions stop working after an upgrade: sign in once more.
   Generate one with `openssl rand -hex 16`. Put HTTPS in front when exposing it through a reverse proxy, and have the proxy keep the browser's original Host header (nginx: `proxy_set_header Host $host;`): the console blocks cross-site requests by checking that Origin matches Host, so a Host rewritten to the upstream address makes login and saving return 403.
 - Pages ship with a strict CSP that runs no inline script; write requests check their origin and cross-site submissions are rejected.
 

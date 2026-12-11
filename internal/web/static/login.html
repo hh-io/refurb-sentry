@@ -23,7 +23,7 @@
       <input class="input" id="token" name="token" type="password" autocomplete="current-password" required autofocus>
     </div>
     <p class="login-hint">口令是配置里的 web.token,或环境变量 REFURB_WEB_TOKEN。</p>
-    {{if .Failed}}<p class="note bad" role="alert">口令不对,请重试。</p>{{end}}
+    {{if .Wait}}<p class="note bad" role="alert">口令错误次数过多,验证已暂停,请 {{.Wait}} 秒后再试。</p>{{else if .Failed}}<p class="note bad" role="alert">口令不对,请重试。</p>{{end}}
     <button class="btn primary lg" type="submit">进入控制台</button>
   </form>
 </main>

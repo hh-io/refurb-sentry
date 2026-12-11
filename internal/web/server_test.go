@@ -104,7 +104,7 @@ func TestTokenAllowsAnyHost(t *testing.T) {
 	s := newTestServer(t, testToken, nil)
 	req := httptest.NewRequest(http.MethodGet, "/api/meta", nil)
 	req.Host = "sentry.example.com"
-	req.AddCookie(&http.Cookie{Name: cookieName, Value: testToken})
+	req.AddCookie(&http.Cookie{Name: cookieName, Value: sessionValue(testToken)})
 	if got := do(t, s, req).Code; got != http.StatusOK {
 		t.Errorf("带口令 Cookie 经其他域名访问应当放行,得到 %d", got)
 	}
@@ -142,6 +142,9 @@ func TestLoginFlow(t *testing.T) {
 	cookies := ok.Result().Cookies()
 	if len(cookies) != 1 || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
 		t.Fatalf("登录成功应下发 HttpOnly + SameSite=Strict 的 Cookie,得到 %+v", cookies)
+	}
+	if strings.Contains(cookies[0].Value, testToken) {
+		t.Fatal("Cookie 里不该出现口令原文")
 	}
 }
 
