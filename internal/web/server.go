@@ -62,7 +62,7 @@ func New(opt Options) *Server {
 	token := opt.Config.Web.Token
 	session := ""
 	if token != "" {
-		session = sessionValue(token)
+		session = sessionValue(loadSessionSecret(opt.Config.StatePath, opt.DryRun, opt.Logger), token)
 	}
 	return &Server{
 		cfg: opt.Config, log: opt.Logger, version: opt.Version,

@@ -3,14 +3,21 @@ package web
 import (
 	"bytes"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"errors"
 	"html/template"
+	"io/fs"
+	"log/slog"
 	"math"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -19,20 +26,117 @@ import (
 )
 
 const (
-	cookieName = "windfall_token"
-	cookieAge  = 30 * 24 * time.Hour
+	cookieName = "windfall_session"
+	// legacyCookieName 是 0.7.x 及以前存口令原文的 Cookie。名字与新 Cookie 分开,
+	// 才能只删它而不删别的:同一主机名下的另一个实例(Cookie 不按端口区分)签发的会话
+	// 在这里对不上,但它只是 HMAC 值,留着不泄露任何东西,删了反而把那边踢下线。
+	legacyCookieName = "windfall_token"
+	cookieAge        = 30 * 24 * time.Hour
 )
 
-// sessionValue 是登录后写进 Cookie 的值:口令的 HMAC,而不是口令本身。
+const (
+	// sessionKeyFile 放在 state_path 的同一目录:systemd 的 StateDirectory 与 compose 的命名卷本来就可写。
+	sessionKeyFile = "session.key"
+	sessionKeySize = 32
+	sessionDomain  = "windfall console session v3\x00"
+	// maxLoginBody 限制未鉴权的登录表单体积:默认的 10MB 上限对一个口令字段来说太宽。
+	maxLoginBody = 4096
+)
+
+// sessionValue 是登录后写进 Cookie 的值:服务端随机密钥对口令做的 HMAC,而不是口令本身。
 //
-// 两个理由。其一,Cookie 泄露(浏览器同步、调试截图)不等于口令泄露。其二,也是主要的:
-// 带 Cookie 的请求因此不必经过口令猜测的限额——猜一个 256 位的 HMAC 不可行——
-// 有人在外面暴力试口令、把限额耗尽时,已登录的浏览器照常可用,被挡住的只有新的登录与 Bearer 调用。
-// 换口令会让旧 Cookie 全部失效,与改成派生值之前一样。
-func sessionValue(token string) string {
-	m := hmac.New(sha256.New, []byte(token))
-	m.Write([]byte("windfall console session v1"))
+// 带 Cookie 的请求因此不必经过口令猜测的限额:有人在外面暴力试口令、把限额耗尽时,
+// 已登录的浏览器照常可用,被挡住的只有新的登录与 Bearer 调用。
+// 密钥必须是服务端私有的随机值:只用口令派生(无论单次 HMAC 还是 PBKDF2)时,
+// 攻击者可以在本地算出候选 Cookie 直接去试,既不限速也没有日志,等于绕开了限额,弱口令照样守不住。
+// 换口令、或删掉 session.key 重启,都会让所有旧 Cookie 失效。
+func sessionValue(secret []byte, token string) string {
+	m := hmac.New(sha256.New, secret)
+	m.Write([]byte(sessionDomain))
+	m.Write([]byte(token))
 	return hex.EncodeToString(m.Sum(nil))
+}
+
+func randomSecret() []byte {
+	b := make([]byte, sessionKeySize)
+	if _, err := rand.Read(b); err != nil {
+		// crypto/rand 失败说明系统随机源不可用,继续运行只会得到可预测的会话值。
+		panic("生成控制台会话密钥失败: " + err.Error())
+	}
+	return b
+}
+
+// loadSessionSecret 读取 state_path 同目录下的会话密钥,没有就生成并落盘(0600)。
+// 密钥丢了只需重新登录一次,没有数据损失,因此不需要部署或备份,落盘失败也不阻断启动,
+// 退回只在内存里的随机值。dryRun 不写任何文件(见 CLAUDE.md 的试运行约束),只读已有的。
+func loadSessionSecret(statePath string, dryRun bool, log *slog.Logger) []byte {
+	if statePath == "" {
+		return randomSecret()
+	}
+	path := filepath.Join(filepath.Dir(statePath), sessionKeyFile)
+	b, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		if secret, derr := hex.DecodeString(strings.TrimSpace(string(b))); derr == nil && len(secret) == sessionKeySize {
+			return secret
+		}
+		if log != nil {
+			log.Warn("控制台会话密钥文件格式无效,将重新生成", "path", path)
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		// 读不出来不等于不存在:不去覆盖一个状况不明的文件。
+		if log != nil {
+			log.Warn("无法读取控制台会话密钥,本次改用内存中的随机密钥,重启后需重新登录", "path", path, "err", err)
+		}
+		return randomSecret()
+	}
+
+	secret := randomSecret()
+	if dryRun {
+		return secret
+	}
+	if err := writeSessionKey(path, secret); err != nil && log != nil {
+		log.Warn("无法保存控制台会话密钥,本次改用内存中的随机密钥,重启后需重新登录", "path", path, "err", err)
+	}
+	return secret
+}
+
+// writeSessionKey 先写同目录的临时文件再 rename,权限 0600:不让别的用户读到它。
+func writeSessionKey(path string, secret []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, sessionKeyFile+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName) // rename 成功后此路径已不存在,失败时负责清理
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.WriteString(hex.EncodeToString(secret) + "\n"); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
+}
+
+// expireCookie 让浏览器删掉名为 name 的 Cookie。
+func expireCookie(w http.ResponseWriter, r *http.Request, name string) {
+	http.SetCookie(w, &http.Cookie{
+		Name: name, Path: "/", MaxAge: -1, HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, Secure: isHTTPS(r),
+	})
 }
 
 // securityHeaders 给所有响应加上基础安全头。
@@ -68,6 +172,10 @@ func securityHeaders(next http.Handler) http.Handler {
 // 这一层是给「没配口令、全靠 Host 判断」的模式补上的。
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 旧版本存口令原文的 Cookie 无论鉴权结果如何都删,否则口令原文会在浏览器里留到原定的过期时间。
+		if _, err := r.Cookie(legacyCookieName); err == nil {
+			expireCookie(w, r, legacyCookieName)
+		}
 		if s.token == "" {
 			if !config.IsLoopbackHost(hostOnly(r.Host)) {
 				deny(w, r, http.StatusForbidden,
@@ -106,7 +214,7 @@ func deny(w http.ResponseWriter, r *http.Request, status int, msg string) {
 
 // authorized 先看 Cookie(不计入限额,见 sessionValue),再看 Bearer(计入)。
 // wait > 0 表示限额已用完、这次根本没有比对。
-// 对不上的 Cookie 不算一次猜测:升级前留下的旧 Cookie、换口令后的旧 Cookie 都会走到这里,
+// 对不上的 Cookie 不算一次猜测:换口令或密钥后的旧 Cookie、同一主机名下另一个实例的 Cookie 都会走到这里,
 // 计入的话用户刷新几次页面就把自己锁在外面。
 func (s *Server) authorized(r *http.Request) (ok bool, wait time.Duration) {
 	if c, err := r.Cookie(cookieName); err == nil &&
@@ -178,7 +286,24 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "拒绝跨站请求", http.StatusForbidden)
 		return
 	}
-	if ok, wait := s.checkToken(r, strings.TrimSpace(r.PostFormValue("token"))); !ok {
+	// 只收登录页表单的编码。ParseForm 不解析 multipart,放过去的话口令字段读出来是空串,
+	// 会被当作一次猜错扣掉限额,而调用方带的明明是正确口令。
+	if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/x-www-form-urlencoded" {
+		http.Error(w, "登录表单只接受 application/x-www-form-urlencoded", http.StatusUnsupportedMediaType)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxLoginBody)
+	if err := r.ParseForm(); err != nil {
+		// 体积超限与格式错误都发生在比对口令之前,不消耗限额。
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "请求体过大", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "无法解析表单", http.StatusBadRequest)
+		return
+	}
+	if ok, wait := s.checkToken(r, strings.TrimSpace(r.PostForm.Get("token"))); !ok {
 		if wait > 0 {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
@@ -199,10 +324,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "拒绝跨站请求", http.StatusForbidden)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: cookieName, Path: "/", MaxAge: -1, HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, Secure: isHTTPS(r),
-	})
+	expireCookie(w, r, cookieName)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 

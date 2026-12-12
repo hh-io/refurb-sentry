@@ -550,8 +550,9 @@ Setting `REFURB_WEB_LISTEN=""` explicitly disables it. The console only starts i
   Enter the token once in the browser and stay signed in for 30 days; scripts can send `Authorization: Bearer <token>`.
   Wrong tokens are rate-limited: the login form and Bearer share one global budget of 10 consecutive failures, then one attempt every 30 seconds
   (both return 429 / "try again in N seconds" while paused, even for the right token, and each failure is logged as a WARN with the client address).
-  Browsers that are already signed in are unaffected, because the cookie holds a value derived from the token rather than the token itself —
-  which also means cookies issued by older versions stop working after an upgrade: sign in once more.
+  Browsers that are already signed in are unaffected, because the cookie holds an HMAC of the token under a random server-side key rather than the token itself.
+  The key is generated automatically as `session.key` next to `state_path` (mode 0600; no need to back it up) — deleting it and restarting signs every browser out.
+  Cookies issued by older versions stop working after an upgrade: sign in once more.
   Generate one with `openssl rand -hex 16`. Put HTTPS in front when exposing it through a reverse proxy, and have the proxy keep the browser's original Host header (nginx: `proxy_set_header Host $host;`): the console blocks cross-site requests by checking that Origin matches Host, so a Host rewritten to the upstream address makes login and saving return 403.
 - Pages ship with a strict CSP that runs no inline script; write requests check their origin and cross-site submissions are rejected.
 

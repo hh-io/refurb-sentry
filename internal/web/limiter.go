@@ -33,8 +33,9 @@ func newFailLimiter() *failLimiter {
 
 func (l *failLimiter) refill() {
 	t := l.now()
-	if !l.last.IsZero() {
-		l.tokens += float64(t.Sub(l.last)) / float64(loginRefill)
+	// 时钟回拨时差值为负,不能让它倒扣额度。
+	if d := t.Sub(l.last); !l.last.IsZero() && d > 0 {
+		l.tokens += float64(d) / float64(loginRefill)
 		if l.tokens > loginBurst {
 			l.tokens = loginBurst
 		}

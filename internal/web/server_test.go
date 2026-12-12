@@ -104,7 +104,7 @@ func TestTokenAllowsAnyHost(t *testing.T) {
 	s := newTestServer(t, testToken, nil)
 	req := httptest.NewRequest(http.MethodGet, "/api/meta", nil)
 	req.Host = "sentry.example.com"
-	req.AddCookie(&http.Cookie{Name: cookieName, Value: sessionValue(testToken)})
+	req.AddCookie(&http.Cookie{Name: cookieName, Value: s.session})
 	if got := do(t, s, req).Code; got != http.StatusOK {
 		t.Errorf("带口令 Cookie 经其他域名访问应当放行,得到 %d", got)
 	}
